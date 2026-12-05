@@ -8,6 +8,7 @@ import {
   phoenixAccounts,
   predictionOrders,
   strategies,
+  TERMINAL_STATUSES,
   telegramLinks,
   users,
   type Db,
@@ -551,6 +552,75 @@ export function createDrizzleStore(db: Db) {
     /** Record who holds position authority and since when (null `at` clears the Keeper delegation time). */
     async setDelegation(strategyId: string, delegatedTo: string | null, delegatedAt: Date | null) {
       await db.update(phoenixAccounts).set({ delegatedTo, delegatedAt }).where(eq(phoenixAccounts.strategyId, strategyId));
+    },
+
+    /**
+     * Sub-accounts of ended Strategies the Keeper has not yet looked at: not flagged
+     * "Withdraw to main" and not seen empty. Oldest first.
+     */
+    async listUncheckedTerminalAccounts(mode: Mode): Promise<{ strategy: Strategy; account: PhoenixAccount }[]> {
+      const rows = await db
+        .select({ strategy: strategies, account: phoenixAccounts })
+        .from(phoenixAccounts)
+        .innerJoin(strategies, eq(strategies.id, phoenixAccounts.strategyId))
+        .where(
+          and(
+            eq(strategies.mode, mode),
+            inArray(strategies.status, [...TERMINAL_STATUSES]),
+            isNull(phoenixAccounts.withdrawNeededAt),
+            isNull(phoenixAccounts.sweptAt),
+          ),
+        )
+        .orderBy(asc(strategies.updatedAt));
+      return rows;
+    },
+
+    /**
+     * Flag a Sub-account "Withdraw to main" once, with its activity row. False when
+     * already flagged or swept, so concurrent ticks record it exactly once.
+     */
+    async flagWithdrawNeeded(strategyId: string, at: Date, payload: Record<string, unknown>): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(phoenixAccounts)
+          .set({ withdrawNeededAt: at })
+          .where(
+            and(
+              eq(phoenixAccounts.strategyId, strategyId),
+              isNull(phoenixAccounts.withdrawNeededAt),
+              isNull(phoenixAccounts.sweptAt),
+            ),
+          )
+          .returning();
+        if (!row) return false;
+        const [s] = await tx.select().from(strategies).where(eq(strategies.id, strategyId));
+        await tx
+          .insert(activity)
+          .values({ strategyId, wallet: row.wallet, mode: s!.mode, type: "WITHDRAW_TO_MAIN_NEEDED", payload, ts: at });
+        return true;
+      });
+    },
+
+    /**
+     * The Sub-account was seen empty: clear the flag and stop checking it. With
+     * `activityPayload` also records WITHDRAWN_TO_MAIN (the user swept it). False when already swept.
+     */
+    async markSwept(strategyId: string, at: Date, activityPayload?: Record<string, unknown>): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(phoenixAccounts)
+          .set({ sweptAt: at, withdrawNeededAt: null })
+          .where(and(eq(phoenixAccounts.strategyId, strategyId), isNull(phoenixAccounts.sweptAt)))
+          .returning();
+        if (!row) return false;
+        if (activityPayload) {
+          const [s] = await tx.select().from(strategies).where(eq(strategies.id, strategyId));
+          await tx
+            .insert(activity)
+            .values({ strategyId, wallet: row.wallet, mode: s!.mode, type: "WITHDRAWN_TO_MAIN", payload: activityPayload, ts: at });
+        }
+        return true;
+      });
     },
 
     /** Issue a nonce, dropping expired ones so unanswered challenges don't pile up. */

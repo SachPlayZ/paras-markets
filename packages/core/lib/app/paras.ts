@@ -1,6 +1,6 @@
 import type { CloseReason, OddsSourceKind, Side, Strategy, TriggerType } from "@paras/db";
 import type { MarketInfo, MarketResult, MarketSnapshot, PerpFill, PerpPosition, Ports } from "../ports";
-import { DomainError } from "../domain/errors";
+import { DomainError, UpstreamError } from "../domain/errors";
 import { DEFAULT_SLIPPAGE_BPS, MAX_SLIPPAGE_BPS, maxAllowedLeverage } from "../domain/risk";
 import { minimumMarginForOneLot, sizeBaseLots } from "../domain/sizing";
 import { isResolvedTrigger, nextConfirmations, triggerHolds } from "../domain/trigger";
@@ -36,6 +36,8 @@ export interface TickResult {
   fired: string[];
   /** Per-Strategy failures this tick (the rest of the tick still ran). */
   errors: { strategyId: string; error: string }[];
+  /** Live Strategies whose Trigger held but whose Sub-account is not delegated to the Keeper yet: no order was sent. */
+  skipped?: string[];
 }
 
 /** A zero fill is a failed attempt; three failed attempts fail the Strategy. */
@@ -382,7 +384,10 @@ export function createParas(ports: Ports) {
     if (market.result !== null) await autoCloseResolved(s, market.result, now);
   }
 
+  /** An UpstreamError hides its cause: keep the first line of it so retries and failures explain themselves. */
   function errorMessage(err: unknown): string {
+    if (err instanceof UpstreamError && err.cause instanceof Error)
+      return `${err.message}: ${err.cause.message.split("\n")[0]!.slice(0, 200)}`;
     return err instanceof Error ? err.message : String(err);
   }
 
@@ -552,7 +557,7 @@ export function createParas(ports: Ports) {
   }
 
   /** Expire, confirm, or fire one ARMED Strategy. Returns true if this call fired it. */
-  async function evaluateArmed(s: Strategy, now: Date, snapshot?: MarketSnapshot): Promise<boolean> {
+  async function evaluateArmed(s: Strategy, now: Date, skipped: string[], snapshot?: MarketSnapshot): Promise<boolean> {
     const market = snapshot ?? (await ports.oddsFor(s).getMarketSnapshot(s.marketId));
     const closed = now.getTime() >= s.expiresAt.getTime();
 
@@ -571,7 +576,47 @@ export function createParas(ports: Ports) {
     const holds = triggerHolds(s.triggerType, s.thresholdPpm, market);
     const seen = nextConfirmations(s.confirmationsSeen, holds);
     if (seen !== s.confirmationsSeen) await store.setConfirmations(s.id, seen);
-    return holds && seen >= ports.triggerConfirmations && (await openPerpLeg(s, market));
+    if (!holds || seen < ports.triggerConfirmations) return false;
+    // Armed on chain only once the Sub-account is delegated to the Keeper: not a failure, no order until then.
+    if (mode === "live" && !(await isDelegated(s))) {
+      skipped.push(s.id);
+      return false;
+    }
+    return openPerpLeg(s, market);
+  }
+
+  /** The chain showed the Keeper as the Sub-account's position authority (#11 sync). */
+  async function isDelegated(s: Strategy): Promise<boolean> {
+    return (await store.getPhoenixAccount(s.id))?.delegatedAt != null;
+  }
+
+  /**
+   * Live: look at the Sub-account of every ended Strategy once. Collateral left in it can
+   * only be swept by the user (the Keeper's delegation cannot, #10), so flag "Withdraw to
+   * main"; an empty Sub-account is simply marked swept so it is not read again.
+   */
+  async function flagWithdrawals(): Promise<TickResult["errors"]> {
+    const errors: TickResult["errors"] = [];
+    if (mode !== "live" || !ports.subaccounts) return errors;
+    for (const { strategy, account } of await store.listUncheckedTerminalAccounts(mode)) {
+      try {
+        const collateral = await ports.subaccounts.collateralMicroUsd({
+          wallet: account.wallet,
+          subaccountIndex: account.subaccountIndex,
+        });
+        const at = clock.now();
+        if (collateral <= 0n) await store.markSwept(strategy.id, at);
+        else
+          await store.flagWithdrawNeeded(strategy.id, at, {
+            subaccountIndex: account.subaccountIndex,
+            collateralMicroUsd: collateral.toString(),
+            status: strategy.status,
+          });
+      } catch (err) {
+        errors.push({ strategyId: strategy.id, error: errorMessage(err) });
+      }
+    }
+    return errors;
   }
 
   /**
@@ -622,6 +667,7 @@ export function createParas(ports: Ports) {
     const reads = [...watched, ...yesLegs.map((l) => l.strategy).filter((s) => !watchedIds.has(s.id))];
     const { snapshots, errors } = await readWatchedSnapshots(reads);
     const fired: string[] = [];
+    const skipped: string[] = [];
     const now = clock.now();
     // Snapshot OPEN Perp Legs before firing so a Leg opened this tick is refreshed next tick.
     const opens = await store.listOpen(mode);
@@ -633,7 +679,7 @@ export function createParas(ports: Ports) {
     for (const s of watched) {
       if (s.status !== "ARMED" || errors.some((e) => e.strategyId === s.id)) continue;
       try {
-        if (await evaluateArmed(s, now, snapshots.get(s.id))) fired.push(s.id);
+        if (await evaluateArmed(s, now, skipped, snapshots.get(s.id))) fired.push(s.id);
       } catch (err) {
         errors.push({ strategyId: s.id, error: errorMessage(err) });
       }
@@ -650,7 +696,9 @@ export function createParas(ports: Ports) {
       }
     }
 
-    return { armedCount: await store.countArmed(mode), fired, errors };
+    errors.push(...(await flagWithdrawals()));
+
+    return { armedCount: await store.countArmed(mode), fired, errors, skipped };
   }
 
   /** Related Symbols for an Event: advisory Perp suggestions from the live catalog. */

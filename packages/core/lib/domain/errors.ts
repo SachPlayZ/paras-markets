@@ -28,7 +28,9 @@ export type DomainErrorCode =
   | "YES_ORDER_NOT_FOUND"
   | "YES_ORDER_SIGNATURE_CONFLICT"
   | "YES_NO_POSITION"
-  | "YES_NOT_SETTLED";
+  | "YES_NOT_SETTLED"
+  | "STRATEGY_STILL_ACTIVE"
+  | "NOTHING_TO_WITHDRAW";
 
 /**
  * A rejected command with a stable code and machine-readable details (e.g. the

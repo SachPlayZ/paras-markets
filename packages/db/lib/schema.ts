@@ -31,6 +31,8 @@ export const STRATEGY_STATUSES = [
   "FAILED",
   "LIQUIDATED",
 ] as const;
+/** Statuses a Strategy never leaves: its Sub-account can be swept back to the cross account. */
+export const TERMINAL_STATUSES = ["CLOSED", "CANCELLED", "EXPIRED", "FAILED", "LIQUIDATED"] as const;
 export const CLOSE_REASONS = ["USER", "RESOLVED"] as const;
 export const ODDS_SOURCES = ["live", "replay"] as const;
 /**
@@ -211,6 +213,9 @@ export const phoenixAccounts = pgTable(
     /** Position authority last seen on chain (the Keeper once armed, the wallet after a revoke); null until first synced. */
     delegatedTo: text("delegated_to"),
     delegatedAt: ts("delegated_at"),
+    /** The Keeper found collateral left in the Sub-account of a terminal Strategy: the user must sign "Withdraw to main" (the delegate cannot sweep). */
+    withdrawNeededAt: ts("withdraw_needed_at"),
+    /** The Sub-account was seen empty (swept to cross) after the Strategy ended. */
     sweptAt: ts("swept_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },

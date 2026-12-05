@@ -35,7 +35,7 @@ export async function startKeeper(o: KeeperOptions): Promise<KeeperHandle> {
       const r = await o.tick();
       lastLoopAt = now();
       armedCount = r.armedCount;
-      log({ msg: "tick", outcome: "ok", latencyMs: Date.now() - started, armedCount: r.armedCount, fired: r.fired, errors: r.errors });
+      log({ msg: "tick", outcome: "ok", latencyMs: Date.now() - started, armedCount: r.armedCount, fired: r.fired, skipped: r.skipped ?? [], errors: r.errors });
     } catch (err) {
       log({ msg: "tick", outcome: "error", latencyMs: Date.now() - started, error: String(err) });
     }

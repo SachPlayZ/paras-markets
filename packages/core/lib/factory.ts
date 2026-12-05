@@ -9,10 +9,12 @@ import type {
   PerpExecutor,
   PerpPriceSource,
   LiveYesOrders,
+  SubaccountState,
   PredictionExecutor,
   Ports,
 } from "./ports";
 import { createReplayOddsSource, type ReplayPath } from "./adapters/replay-odds";
+import { createPhoenixPerpExecutor, createRiseSubaccountState } from "./adapters/phoenix-perp";
 import { createSimPerpExecutor } from "./adapters/sim-perp";
 import { createSimPredictionExecutor } from "./adapters/sim-prediction";
 import { LIVE_MAX_OPEN_STRATEGIES_PER_WALLET } from "./domain/risk";
@@ -25,14 +27,18 @@ export interface Externals {
   notifier: Notifier;
   /** Live Jupiter odds, also the Event metadata source in Replay mode. */
   liveOdds: OddsSource;
-  /** Perp executor override (tests, or a future live executor). */
+  /** Perp executor override (tests). */
   perp?: PerpExecutor;
+  /** Sub-account reads override (tests). */
+  subaccounts?: SubaccountState;
   /** YES Leg executor override (tests, or a future live executor). */
   prediction?: PredictionExecutor;
   /** Live YES order builder (Jupiter write API); omit when JUPITER_API_KEY is unset. */
   liveYes?: LiveYesOrders;
   loadReplay(file: string): ReplayPath;
 }
+
+const NO_LIVE_EXECUTOR = "Live Perp execution needs KEEPER_SECRET_KEY and SOLANA_RPC_URL (Keeper VM only)";
 
 /** The only place Mode is branched: builds the ports for the configured Mode. */
 export function createPorts(config: Config, ext: Externals): Ports {
@@ -51,11 +57,29 @@ export function createPorts(config: Config, ext: Externals): Ports {
     ext.perp ??
     (mode === "paper"
       ? createSimPerpExecutor({ price: ext.price, catalog: ext.catalog, store: ext.store, clock: ext.clock })
-      : {
-          openMarket: () => Promise.reject(new Error("Live Perp execution not implemented")), // #12
-          close: () => Promise.reject(new Error("Live Perp execution not implemented")), // #12
-          getPosition: () => Promise.reject(new Error("Live Perp execution not implemented")), // #12
-        });
+      : config.keeperSecretKey && config.solanaRpcUrl
+        ? // KEEPER_SECRET_KEY exists on the Keeper VM only (ADR-0001): the web app gets the refusing executor below.
+          createPhoenixPerpExecutor({
+            apiUrl: config.phoenixApiUrl,
+            rpcUrl: config.solanaRpcUrl,
+            keeperSecretKey: config.keeperSecretKey,
+            store: ext.store,
+            price: ext.price,
+          })
+        : {
+            openMarket: () => Promise.reject(new Error(NO_LIVE_EXECUTOR)),
+            close: () => Promise.reject(new Error(NO_LIVE_EXECUTOR)),
+            getPosition: () => Promise.reject(new Error(NO_LIVE_EXECUTOR)),
+          });
+
+  // Sub-account reads need the RPC only, never the Keeper key.
+  const subaccounts =
+    mode === "live"
+      ? (ext.subaccounts ??
+        (config.solanaRpcUrl
+          ? createRiseSubaccountState({ apiUrl: config.phoenixApiUrl, rpcUrl: config.solanaRpcUrl })
+          : null))
+      : null;
 
   const prediction =
     ext.prediction ??
@@ -82,6 +106,7 @@ export function createPorts(config: Config, ext: Externals): Ports {
     price: ext.price,
     catalog: ext.catalog,
     perp,
+    subaccounts,
     prediction,
     liveYes: mode === "live" ? (ext.liveYes ?? null) : null,
     notifier: ext.notifier,

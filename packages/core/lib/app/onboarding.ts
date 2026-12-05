@@ -1,10 +1,10 @@
-import type { PhoenixAccount, Strategy } from "@paras/db";
+import { TERMINAL_STATUSES, type PhoenixAccount, type Strategy } from "@paras/db";
 import { DomainError } from "../domain/errors";
 import { allocateSubaccountIndex, MAX_SUBACCOUNT_INDEX } from "../domain/subaccount";
 import type { PhoenixOnboarding, Ports, RegisterSubmit, TraderStatus, UnsignedTx } from "../ports";
 
 export interface OnboardingDeps {
-  ports: Pick<Ports, "mode" | "risk" | "store" | "clock">;
+  ports: Pick<Ports, "mode" | "risk" | "store" | "clock" | "subaccounts">;
   chain: PhoenixOnboarding;
   /** Public key of the global Keeper that receives Delegation (ADR-0001). */
   keeper: string;
@@ -95,6 +95,23 @@ export function createOnboarding(deps: OnboardingDeps) {
     }
   }
 
+  /**
+   * The wallet's own ended Strategy with its Sub-account: only then may it be swept
+   * (a live Strategy's collateral backs its Perp Leg), and only when it holds collateral.
+   */
+  async function endedAccount(wallet: string, strategyId: string) {
+    const account = await ownAccount(wallet, strategyId);
+    const s = (await store.getStrategy(strategyId))!;
+    if (!(TERMINAL_STATUSES as readonly string[]).includes(s.status))
+      throw new DomainError("STRATEGY_STILL_ACTIVE", `Strategy is ${s.status}: its Sub-account backs the Strategy until it ends`, {
+        status: s.status,
+      });
+    if (!deps.ports.subaccounts)
+      throw new DomainError("LIVE_NOT_CONFIGURED", "Sub-account reads are not configured on this server");
+    const collateralMicroUsd = await deps.ports.subaccounts.collateralMicroUsd({ wallet, subaccountIndex: account.subaccountIndex });
+    return { account, strategy: s, collateralMicroUsd };
+  }
+
   return {
     /** Unsigned register + referral-activation tx for the wallet's cross account (once per wallet). */
     async registerTx(wallet: string): Promise<RegisterTxResult> {
@@ -153,6 +170,35 @@ export function createOnboarding(deps: OnboardingDeps) {
       requireLive();
       const account = await ownAccount(wallet, strategyId);
       return { account, tx: await chain.buildRevokeTx({ wallet, subaccountIndex: account.subaccountIndex }) };
+    },
+
+    /**
+     * Unsigned "Withdraw to main" for an ended Strategy: TransferCollateralChildToParent,
+     * Sub-account → the wallet's cross account. The user signs and pays; the Keeper cannot sweep.
+     */
+    async withdrawTx(wallet: string, strategyId: string): Promise<{ account: PhoenixAccount; collateralMicroUsd: bigint; tx: UnsignedTx }> {
+      requireLive();
+      const { account, collateralMicroUsd } = await endedAccount(wallet, strategyId);
+      if (collateralMicroUsd <= 0n)
+        throw new DomainError("NOTHING_TO_WITHDRAW", "The Strategy Sub-account holds no collateral", { strategyId });
+      return { account, collateralMicroUsd, tx: await chain.buildSweepTx({ wallet, subaccountIndex: account.subaccountIndex }) };
+    },
+
+    /**
+     * After the user signed the sweep: read the chain, and once the Sub-account is empty
+     * clear the flag. `signature` is only recorded for the Solscan link; the chain read decides.
+     */
+    async syncWithdraw(
+      wallet: string,
+      strategyId: string,
+      signature?: string,
+    ): Promise<{ account: PhoenixAccount; withdrawn: boolean; collateralMicroUsd: bigint }> {
+      requireLive();
+      const { account, collateralMicroUsd } = await endedAccount(wallet, strategyId);
+      if (collateralMicroUsd > 0n) return { account, withdrawn: false, collateralMicroUsd };
+      const at = clock.now();
+      await store.markSwept(strategyId, at, { subaccountIndex: account.subaccountIndex, txSignature: signature ?? null });
+      return { account: (await store.getPhoenixAccount(strategyId))!, withdrawn: true, collateralMicroUsd };
     },
 
     /** Read the chain after the user signed: record who holds position authority and since when. */

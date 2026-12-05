@@ -22,7 +22,12 @@ import { startKeeper } from "./keeper";
 
 const config = loadConfig(process.env);
 if (!config.databaseUrl) throw new Error("DATABASE_URL is required");
-if (config.mode === "live") assertKeeperKeyMatches(config);
+if (config.mode === "live") {
+  // The Keeper signs trades with the delegated key and reads chain state: both are mandatory.
+  if (!config.keeperSecretKey) throw new Error("KEEPER_SECRET_KEY is required in live mode");
+  if (!config.solanaRpcUrl) throw new Error("SOLANA_RPC_URL is required in live mode");
+  assertKeeperKeyMatches(config);
+}
 
 const pool = new pg.Pool({ connectionString: config.databaseUrl });
 const db = drizzle(pool, { schema });

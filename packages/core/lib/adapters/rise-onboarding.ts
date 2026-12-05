@@ -58,6 +58,7 @@ function upstreamErrors(chain: PhoenixOnboarding): PhoenixOnboarding {
     buildRegisterTx: wrap(chain.buildRegisterTx),
     sendRegisterTx: wrap(chain.sendRegisterTx),
     buildArmTxs: wrap(chain.buildArmTxs),
+    buildSweepTx: wrap(chain.buildSweepTx),
     buildRevokeTx: wrap(chain.buildRevokeTx),
     positionAuthority: wrap(chain.positionAuthority),
   };
@@ -240,6 +241,17 @@ function createRiseOnboardingUnwrapped(opts: RiseOnboardingOptions): PhoenixOnbo
         traderPdaIndex: 0,
         traderSubaccountIndex: subaccountIndex,
         newPositionAuthority: authority,
+      })) as Ix;
+      return (await pack(wallet, [[ix]]))[0]!;
+    },
+
+    /** "Withdraw to main": the user signs the sweep (the Keeper's delegation cannot, #10 smoke). */
+    async buildSweepTx({ wallet, subaccountIndex }) {
+      const { client } = await sdk();
+      const ix = (await client.ixs.buildTransferCollateralChildToParent({
+        authority: address(wallet) as Authority,
+        traderPdaIndex: 0,
+        childSubaccountIndex: subaccountIndex,
       })) as Ix;
       return (await pack(wallet, [[ix]]))[0]!;
     },

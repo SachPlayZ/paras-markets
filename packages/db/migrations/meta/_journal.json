@@ -43,6 +43,13 @@
       "when": 1796459708733,
       "tag": "0005_groovy_mathemanic",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796460039603,
+      "tag": "0006_loud_mysterio",
+      "breakpoints": true
     }
   ]
 }

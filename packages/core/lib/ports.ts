@@ -141,7 +141,10 @@ export interface PerpPosition {
  * Contract: throwing (or returning 0 lots) means the order was definitely NOT
  * placed; the keeper treats it as a failed attempt and may retry. An executor
  * with an ambiguous outcome (e.g. a timeout after submit) must resolve it, e.g.
- * by reading the position, before returning or throwing (#12).
+ * by reading the position, before returning or throwing. `openMarket` is
+ * idempotent per Strategy: when its Perp Leg already exists it returns that
+ * position instead of ordering again. The Live executor (adapters/phoenix-perp.ts)
+ * resolves the Strategy's wallet and Sub-account itself from the Store.
  */
 export interface PerpExecutor {
   openMarket(p: {
@@ -155,6 +158,12 @@ export interface PerpExecutor {
   close(p: { strategyId: string; symbol: string; slippageBps?: number }): Promise<PerpFill>;
   /** null when no Perp Leg is open (e.g. the venue already liquidated it). */
   getPosition(p: { strategyId: string; symbol: string }): Promise<PerpPosition | null>;
+}
+
+/** Collateral held by a Strategy Sub-account, read from Phoenix (no signing, no keeper key). */
+export interface SubaccountState {
+  /** Quote collateral in micro-USD; 0 when the Sub-account does not exist. */
+  collateralMicroUsd(p: { wallet: string; subaccountIndex: number }): Promise<bigint>;
 }
 
 /** One YES Leg fill. Shares are micro-shares (1 share = 1_000_000). */
@@ -282,6 +291,11 @@ export interface PhoenixOnboarding {
     marginMicroUsd: bigint;
     keeper: string;
   }): Promise<UnsignedTx[]>;
+  /**
+   * "Withdraw to main": TransferCollateralChildToParent, Sub-account → cross. User-signed
+   * (the Keeper's delegation cannot sweep, #10); the user is the fee payer.
+   */
+  buildSweepTx(p: { wallet: string; subaccountIndex: number }): Promise<UnsignedTx>;
   /** Re-delegate the sub-account's position authority to `wallet` itself. */
   buildRevokeTx(p: { wallet: string; subaccountIndex: number }): Promise<UnsignedTx>;
   /** The sub-account's position authority on chain; null if it does not exist. */
@@ -305,6 +319,8 @@ export interface Ports {
   price: PerpPriceSource;
   catalog: MarketCatalog;
   perp: PerpExecutor;
+  /** Live Sub-account reads; null in Paper or when SOLANA_RPC_URL is unset. */
+  subaccounts: SubaccountState | null;
   prediction: PredictionExecutor;
   /** Live YES order building; null when Jupiter writes are not configured (or in Paper). */
   liveYes: LiveYesOrders | null;

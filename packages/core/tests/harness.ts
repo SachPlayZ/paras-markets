@@ -20,7 +20,9 @@ import {
   type OddsSource,
   UpstreamError,
   type PerpExecutor,
+  type PerpPosition,
   type PerpPriceSource,
+  type SubaccountState,
   type PhoenixOnboarding,
   type TraderStatus,
   type UnsignedTx,
@@ -74,6 +76,7 @@ export interface HarnessOptions {
   env?: Record<string, string>;
   liveOdds?: OddsSource;
   perp?: PerpExecutor;
+  subaccounts?: SubaccountState;
   prediction?: PredictionExecutor;
   liveYes?: LiveYesOrders;
   price?: PerpPriceSource;
@@ -102,6 +105,7 @@ export async function createHarness(opts: HarnessOptions = {}) {
     notifier: { notify: async (a) => void alerts.push(a) },
     liveOdds: opts.liveOdds ?? scriptedOdds().source,
     perp: opts.perp,
+    subaccounts: opts.subaccounts,
     prediction: opts.prediction,
     liveYes: opts.liveYes,
     loadReplay: fixtureReplay,
@@ -198,8 +202,42 @@ export function fakePhoenix(init: { status?: TraderStatus; subaccounts?: number[
       return { status: "activated", signature: `sig-${p.wallet}` };
     },
     buildArmTxs: async (p) => [tx({ kind: "arm", ...p })],
+    buildSweepTx: async (p) => tx({ kind: "sweep", ...p }),
     buildRevokeTx: async (p) => tx({ kind: "revoke", ...p }),
     positionAuthority: async (wallet, i) => state.authorities.get(key(wallet, i)) ?? null,
   };
   return { chain, state, setAuthority: (wallet: string, i: number, to: string) => state.authorities.set(key(wallet, i), to) };
+}
+
+/** A Live Perp executor over in-memory state: one position per Strategy, every call recorded. */
+export function fakeLivePerp(opts: { txSignature?: string | null } = {}) {
+  const positions = new Map<string, PerpPosition>();
+  const calls: { call: "open" | "close"; strategyId: string; slippageBps?: number }[] = [];
+  const sig = opts.txSignature === undefined ? "5fakeSignature" : opts.txSignature;
+  const executor: PerpExecutor = {
+    async openMarket(p) {
+      calls.push({ call: "open", strategyId: p.strategyId });
+      positions.set(p.strategyId, { side: p.side, sizeBaseLots: p.baseLots, entryPriceMicroUsd: 150_000_000n });
+      return { filledBaseLots: p.baseLots, priceMicroUsd: 150_000_000n, feeMicroUsd: 1_000n, txSignature: sig };
+    },
+    async close(p) {
+      calls.push({ call: "close", strategyId: p.strategyId, slippageBps: p.slippageBps });
+      const position = positions.get(p.strategyId);
+      if (!position) throw new Error("No open Perp Leg");
+      positions.delete(p.strategyId);
+      return { filledBaseLots: position.sizeBaseLots, priceMicroUsd: 150_000_000n, feeMicroUsd: 1_000n, txSignature: sig };
+    },
+    getPosition: async (p) => positions.get(p.strategyId) ?? null,
+  };
+  return { executor, calls, positions };
+}
+
+/** Sub-account collateral by `wallet:index`; anything unset is empty. */
+export function fakeSubaccounts() {
+  const collateral = new Map<string, bigint>();
+  const key = (wallet: string, i: number) => `${wallet}:${i}`;
+  const state: SubaccountState = {
+    collateralMicroUsd: async ({ wallet, subaccountIndex }) => collateral.get(key(wallet, subaccountIndex)) ?? 0n,
+  };
+  return { state, set: (wallet: string, i: number, micro: bigint) => collateral.set(key(wallet, i), micro) };
 }
