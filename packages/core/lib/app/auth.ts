@@ -1,4 +1,5 @@
 import { createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from "node:crypto";
+import { base58Decode, isSolanaAddress } from "../domain/address";
 import type { Clock } from "../ports";
 import type { Store } from "../store";
 
@@ -33,7 +34,7 @@ export function createAuth(o: AuthOptions) {
   if (o.secret.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters");
 
   async function challenge(wallet: string): Promise<{ message: string; expiresAt: Date }> {
-    if (!isWallet(wallet)) throw new AuthError("Invalid wallet address");
+    if (!isSolanaAddress(wallet)) throw new AuthError("Invalid wallet address");
     const nonce = randomBytes(16).toString("hex");
     const issuedAt = o.clock.now();
     const expiresAt = new Date(issuedAt.getTime() + CHALLENGE_TTL_MS);
@@ -87,29 +88,8 @@ export function createAuth(o: AuthOptions) {
 
 // --- ed25519 over base58 Solana addresses ------------------------------------
 
-const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 /** DER SPKI header for a raw 32-byte ed25519 public key. */
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
-
-function base58Decode(s: string): Buffer | null {
-  let n = 0n;
-  for (const c of s) {
-    const d = BASE58.indexOf(c);
-    if (d < 0) return null;
-    n = n * 58n + BigInt(d);
-  }
-  const bytes: number[] = [];
-  for (; n > 0n; n >>= 8n) bytes.unshift(Number(n & 0xffn));
-  for (const c of s) {
-    if (c !== "1") break;
-    bytes.unshift(0);
-  }
-  return Buffer.from(bytes);
-}
-
-function isWallet(wallet: string): boolean {
-  return wallet.length >= 32 && wallet.length <= 44 && base58Decode(wallet)?.length === 32;
-}
 
 function verifySignature(wallet: string, message: string, signature: string): boolean {
   const pubkey = base58Decode(wallet);

@@ -17,6 +17,7 @@ import {
   type MarketInfo,
   type MarketSnapshot,
   type OddsSource,
+  UpstreamError,
   type PerpExecutor,
   type PerpPriceSource,
   type PhoenixOnboarding,
@@ -175,7 +176,7 @@ export function fakePhoenix(init: { status?: TraderStatus; subaccounts?: number[
     subaccounts: init.subaccounts ?? [],
     authorities: new Map<string, string>(),
     built: [] as Record<string, unknown>[],
-    sendError: null as Error | null,
+    sendError: false,
   };
   const key = (wallet: string, i: number) => `${wallet}:${i}`;
   const tx = (data: Record<string, unknown>): UnsignedTx => {
@@ -190,7 +191,7 @@ export function fakePhoenix(init: { status?: TraderStatus; subaccounts?: number[
     traderOnChain: async () => ({ status: state.status, subaccountIndexes: state.subaccounts }),
     buildRegisterTx: async (p) => tx({ kind: "register", ...p }),
     sendRegisterTx: async (p) => {
-      if (state.sendError) throw state.sendError;
+      if (state.sendError) throw new UpstreamError(new Error("phoenix down"));
       return { status: "activated", signature: `sig-${p.wallet}` };
     },
     buildArmTxs: async (p) => [tx({ kind: "arm", ...p })],

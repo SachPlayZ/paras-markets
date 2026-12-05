@@ -24,8 +24,6 @@ export interface ArmTxResult {
   txs: UnsignedTx[];
 }
 
-const ALLOCATION_ATTEMPTS = 3;
-
 /**
  * Live onboarding: register + activate a Phoenix trader once per wallet, then
  * per Live Strategy allocate its Sub-account and build the arm transactions
@@ -46,15 +44,15 @@ export function createOnboarding(deps: OnboardingDeps) {
     return deps.referralCode;
   }
 
-  /** The Strategy must be the wallet's own, Live and still ARMED. */
-  async function ownLiveStrategy(wallet: string, strategyId: string): Promise<Strategy> {
+  /** The wallet's own Strategy; anyone else's is "not found". */
+  async function ownStrategy(wallet: string, strategyId: string): Promise<Strategy> {
     const s = await store.getStrategy(strategyId);
     if (!s || s.wallet !== wallet) throw new DomainError("STRATEGY_NOT_FOUND", "Strategy not found", { strategyId });
     return s;
   }
 
   async function ownAccount(wallet: string, strategyId: string): Promise<PhoenixAccount> {
-    await ownLiveStrategy(wallet, strategyId);
+    await ownStrategy(wallet, strategyId);
     const account = await store.getPhoenixAccount(strategyId);
     if (!account) throw new DomainError("PHOENIX_ACCOUNT_NOT_FOUND", "No Strategy Sub-account yet", { strategyId });
     return account;
@@ -81,7 +79,9 @@ export function createOnboarding(deps: OnboardingDeps) {
 
   /** Reserve the lowest free sub-account index for a Strategy, reusing an earlier reservation. */
   async function reserve(s: Strategy, onChain: readonly number[]): Promise<PhoenixAccount> {
-    for (let attempt = 0; attempt < ALLOCATION_ATTEMPTS; attempt++) {
+    // A failed insert means a concurrent arm took the index (or this Strategy's row appeared), so the
+    // next pass sees it. Each retry consumes a free index, so this ends in a row or SUBACCOUNTS_EXHAUSTED.
+    for (;;) {
       const existing = await store.getPhoenixAccount(s.id);
       if (existing) return existing;
       const index = allocateSubaccountIndex([...(await store.listSubaccountIndexes(s.wallet)), ...onChain]);
@@ -93,7 +93,6 @@ export function createOnboarding(deps: OnboardingDeps) {
       );
       if (row) return row;
     }
-    throw new Error(`Could not reserve a sub-account for ${s.id}`);
   }
 
   return {
@@ -120,7 +119,7 @@ export function createOnboarding(deps: OnboardingDeps) {
      */
     async armTx(wallet: string, strategyId: string): Promise<ArmTxResult> {
       requireLive();
-      const s = await ownLiveStrategy(wallet, strategyId);
+      const s = await ownStrategy(wallet, strategyId);
       if (s.mode !== "live" || s.status !== "ARMED")
         throw new DomainError("STRATEGY_NOT_ARMED", `Strategy is ${s.status}, not an armed Live Strategy`, { status: s.status, mode: s.mode });
       await enforceCaps(s);
@@ -130,6 +129,15 @@ export function createOnboarding(deps: OnboardingDeps) {
         throw new DomainError("TRADER_NOT_ACTIVATED", "Register and activate your Phoenix account first", { status: trader.status });
 
       const account = await reserve(s, trader.subaccountIndexes);
+      // Already delegated to the Keeper on chain: signing again would re-deposit margin into it.
+      if (trader.subaccountIndexes.includes(account.subaccountIndex)) {
+        const authority = await chain.positionAuthority(wallet, account.subaccountIndex);
+        if (authority === keeper)
+          throw new DomainError("ALREADY_ARMED_ON_CHAIN", "This Strategy Sub-account is already delegated to the Keeper", {
+            strategyId,
+            subaccountIndex: account.subaccountIndex,
+          });
+      }
       const txs = await chain.buildArmTxs({
         wallet,
         subaccountIndex: account.subaccountIndex,

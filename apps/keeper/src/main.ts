@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { migrationsFolder, schema } from "@paras/db";
 import {
+  assertKeeperKeyMatches,
   createDrizzleStore,
   createJupiterOddsSource,
   createParas,
@@ -21,6 +22,7 @@ import { startKeeper } from "./keeper";
 
 const config = loadConfig(process.env);
 if (!config.databaseUrl) throw new Error("DATABASE_URL is required");
+if (config.mode === "live") assertKeeperKeyMatches(config);
 
 const pool = new pg.Pool({ connectionString: config.databaseUrl });
 const db = drizzle(pool, { schema });

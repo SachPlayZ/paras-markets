@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ODDS_SOURCES, SIDES, TRIGGER_TYPES } from "@paras/db";
-import { DomainError, type DomainErrorCode } from "../domain/errors";
+import { DomainError, UpstreamError, type DomainErrorCode } from "../domain/errors";
 import type { Clock, EventCatalog } from "../ports";
 import type { Store } from "../store";
 import { AuthError, type Auth } from "./auth";
@@ -73,13 +73,8 @@ const STATUS_BY_CODE: Partial<Record<DomainErrorCode, number>> = {
   TRADER_NOT_ACTIVATED: 409,
   SUBACCOUNTS_EXHAUSTED: 409,
   PHOENIX_ACCOUNT_NOT_FOUND: 404,
+  ALREADY_ARMED_ON_CHAIN: 409,
 };
-
-class UpstreamError extends Error {
-  constructor(cause: unknown) {
-    super("Upstream read failed", { cause });
-  }
-}
 
 /** bigint → decimal string, Date → ISO string, recursively, so the body JSON-encodes losslessly. */
 export function toJson(v: unknown): unknown {
@@ -130,12 +125,11 @@ export function createApi(deps: {
     }
   }
 
-  /** Reads of Jupiter or Phoenix: a failure there is a 502, not our 500. */
+  /** Event reads hit Jupiter: a failure there is a 502, not our 500. */
   const upstream = async <T>(read: () => Promise<T>): Promise<T> => {
     try {
       return await read();
     } catch (err) {
-      if (err instanceof DomainError) throw err;
       throw new UpstreamError(err);
     }
   };
@@ -201,34 +195,34 @@ export function createApi(deps: {
 
     /** Unsigned register + referral-activation tx for the signed-in wallet (once per wallet). */
     setupRegister: (token: SessionToken) =>
-      authed(token, async (wallet) => ok(await upstream(() => live().registerTx(wallet)))),
+      authed(token, async (wallet) => ok(await live().registerTx(wallet))),
 
     /** Submit the user-signed register tx; Phoenix co-signs and sends it. */
     setupRegisterSend: (token: SessionToken, body: unknown) =>
       authed(token, async (wallet) => {
         const signed = registerSendSchema.parse(body);
-        return ok(await upstream(() => live().sendRegister(wallet, signed)));
+        return ok(await live().sendRegister(wallet, signed));
       }),
 
     /** Allocate the Strategy Sub-account and return its unsigned arm tx(s). */
     setupArmTx: (token: SessionToken, body: unknown) =>
       authed(token, async (wallet) => {
         const { strategyId } = strategyRefSchema.parse(body);
-        return ok(await upstream(() => live().armTx(wallet, strategyId)));
+        return ok(await live().armTx(wallet, strategyId));
       }),
 
     /** Unsigned tx re-delegating the Strategy Sub-account to the wallet itself. */
     setupRevoke: (token: SessionToken, body: unknown) =>
       authed(token, async (wallet) => {
         const { strategyId } = strategyRefSchema.parse(body);
-        return ok(await upstream(() => live().revokeTx(wallet, strategyId)));
+        return ok(await live().revokeTx(wallet, strategyId));
       }),
 
     /** After signing: read the chain and record who holds position authority. */
     setupSync: (token: SessionToken, body: unknown) =>
       authed(token, async (wallet) => {
         const { strategyId } = strategyRefSchema.parse(body);
-        return ok({ account: await upstream(() => live().syncDelegation(wallet, strategyId)) });
+        return ok({ account: await live().syncDelegation(wallet, strategyId) });
       }),
 
     /** Issue a one-time Telegram link deep link for the signed-in wallet. */

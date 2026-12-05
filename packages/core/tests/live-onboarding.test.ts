@@ -120,7 +120,7 @@ describe("register route", () => {
     expect((await t.api.setupRegisterSend(w.token, { recentBlockhash: "x" })).status).toBe(400);
     expect((await t.api.setupRegisterSend(undefined, signed)).status).toBe(401);
 
-    t.phoenix.state.sendError = new Error("phoenix down");
+    t.phoenix.state.sendError = true;
     expect((await t.api.setupRegisterSend(w.token, signed)).status).toBe(502);
   });
 });
@@ -236,6 +236,33 @@ describe("arm transaction", () => {
     expect(await paper.api.setupArmTx(p.token, { strategyId: pid })).toMatchObject({ status: 409, body: { error: "NOT_LIVE_MODE" } });
   });
 
+  it("refuses with 409 when the Sub-account is already delegated to the Keeper on chain", async () => {
+    const t = await setup();
+    const w = await t.signIn();
+    const id = await t.newStrategy(w.token);
+    await t.api.setupArmTx(w.token, { strategyId: id });
+
+    t.phoenix.state.subaccounts = [1];
+    t.phoenix.setAuthority(w.address, 1, KEEPER);
+    t.phoenix.state.built.length = 0;
+    expect(await t.api.setupArmTx(w.token, { strategyId: id })).toMatchObject({
+      status: 409,
+      body: { error: "ALREADY_ARMED_ON_CHAIN", details: { subaccountIndex: 1 } },
+    });
+    expect(t.phoenix.state.built).toEqual([]);
+  });
+
+  it("gives parallel arms for one wallet distinct indexes", async () => {
+    const t = await setup();
+    const w = await t.signIn();
+    const ids = await Promise.all(Array.from({ length: 3 }, () => t.newStrategy(w.token)));
+
+    const results = await Promise.all(ids.map((strategyId) => t.api.setupArmTx(w.token, { strategyId })));
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+    const indexes = results.map((r) => (r.body as { account: { subaccountIndex: number } }).account.subaccountIndex);
+    expect([...indexes].sort((a, b) => a - b)).toEqual([1, 2, 3]);
+  });
+
   it("answers 409 when all 100 sub-account indexes are taken", async () => {
     const t = await setup({ phoenix: { subaccounts: Array.from({ length: 100 }, (_, i) => i + 1) } });
     const w = await t.signIn();
@@ -247,6 +274,39 @@ describe("arm transaction", () => {
 async function index2(api: Awaited<ReturnType<typeof setup>>["api"], token: string, strategyId: string) {
   return ((await api.setupArmTx(token, { strategyId })).body as { account: { subaccountIndex: number } }).account.subaccountIndex;
 }
+
+describe("phoenix_accounts", () => {
+  it("rejects the cross index 0 at the database", async () => {
+    const t = await setup();
+    const w = await t.signIn();
+    const id = await t.newStrategy(w.token);
+    await expect(
+      t.h.store.insertPhoenixAccount({ strategyId: id, wallet: w.address, symbol: "SOL", subaccountIndex: 0 }, t.h.clock.now()),
+    ).rejects.toThrow();
+  });
+});
+
+describe("error mapping", () => {
+  it("maps only upstream failures to 502; other failures stay 500", async () => {
+    const t = await setup();
+    const w = await t.signIn();
+    const id = await t.newStrategy(w.token);
+    const logged: unknown[] = [];
+    const api = createApi({
+      paras: t.h.paras,
+      auth: createAuth({ store: t.h.store, clock: t.h.clock, secret: "test-session-secret-0123456789abcdef", domain: "paras.test" }),
+      events: noEvents,
+      onboarding: createOnboarding({
+        ports: { ...t.h.ports, store: { ...t.h.store, getPhoenixAccount: async () => { throw new Error("db down"); } } },
+        chain: t.phoenix.chain,
+        keeper: KEEPER,
+      }),
+      log: (e) => void logged.push(e),
+    });
+    expect((await api.setupArmTx(w.token, { strategyId: id })).status).toBe(500);
+    expect(logged).toHaveLength(1);
+  });
+});
 
 describe("revoke and delegation sync", () => {
   it("builds a tx re-delegating the Strategy Sub-account to the wallet itself, only for its owner", async () => {

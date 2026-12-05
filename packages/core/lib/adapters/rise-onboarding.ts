@@ -11,6 +11,8 @@ import {
   type Blockhash,
   type Instruction,
 } from "@solana/kit";
+import { UpstreamError } from "../domain/errors";
+import { MAX_SUBACCOUNT_INDEX } from "../domain/subaccount";
 import type { PhoenixOnboarding, UnsignedTx } from "../ports";
 
 /** Largest serialized Solana transaction. */
@@ -37,6 +39,31 @@ export interface RiseOnboardingOptions {
  * Every transaction is unsigned v0 with the user as fee payer.
  */
 export function createRiseOnboarding(opts: RiseOnboardingOptions): PhoenixOnboarding {
+  return upstreamErrors(createRiseOnboardingUnwrapped(opts));
+}
+
+/** Every failure of a Phoenix or RPC call surfaces as UpstreamError (the web API answers 502). */
+function upstreamErrors(chain: PhoenixOnboarding): PhoenixOnboarding {
+  const wrap =
+    <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      try {
+        return await fn(...args);
+      } catch (err) {
+        throw err instanceof UpstreamError ? err : new UpstreamError(err);
+      }
+    };
+  return {
+    traderOnChain: wrap(chain.traderOnChain),
+    buildRegisterTx: wrap(chain.buildRegisterTx),
+    sendRegisterTx: wrap(chain.sendRegisterTx),
+    buildArmTxs: wrap(chain.buildArmTxs),
+    buildRevokeTx: wrap(chain.buildRevokeTx),
+    positionAuthority: wrap(chain.positionAuthority),
+  };
+}
+
+function createRiseOnboardingUnwrapped(opts: RiseOnboardingOptions): PhoenixOnboarding {
   const rpc = opts.rpc ?? createSolanaRpc(opts.rpcUrl);
   let loaded: Promise<{ rise: Rise; client: PhoenixClient }> | undefined;
   const sdk = () =>
@@ -98,16 +125,33 @@ export function createRiseOnboarding(opts: RiseOnboardingOptions): PhoenixOnboar
     });
   }
 
+  /**
+   * Sub-accounts that exist on chain, read straight from the trader PDAs over RPC:
+   * the indexer API can lag a just-signed RegisterTrader, which would allocate a duplicate.
+   */
+  async function registeredSubaccounts(wallet: string): Promise<number[]> {
+    const { rise } = await sdk();
+    const { phoenixProgramAddress } = await exchangeAccounts();
+    const indexes = Array.from({ length: MAX_SUBACCOUNT_INDEX }, (_, i) => i + 1);
+    const pdas = await Promise.all(
+      indexes.map((i) =>
+        rise.getPhoenixTraderSubaccountAddress({
+          authority: address(wallet) as Authority,
+          traderPdaIndex: 0,
+          subaccountIndex: i,
+          phoenixProgramAddress: address(phoenixProgramAddress) as never,
+        }),
+      ),
+    );
+    const { value } = await rpc.getMultipleAccounts(pdas, { encoding: "base64" }).send();
+    return indexes.filter((_, n) => value[n] !== null);
+  }
+
   return {
     async traderOnChain(wallet) {
       const cross = await traderAccount(wallet, 0);
       if (cross.status === "missing") return { status: "missing", subaccountIndexes: [] };
-      const { client } = await sdk();
-      const { snapshot } = await client.api.traders().getTraderStateSnapshot(wallet, { traderPdaIndex: 0 });
-      return {
-        status: cross.status,
-        subaccountIndexes: snapshot.subaccounts.map((s) => s.subaccountIndex).filter((i) => i > 0),
-      };
+      return { status: cross.status, subaccountIndexes: await registeredSubaccounts(wallet) };
     },
 
     /**

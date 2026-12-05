@@ -1,7 +1,9 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
   bigserial,
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -204,7 +206,10 @@ export const phoenixAccounts = pgTable(
     sweptAt: ts("swept_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
-  (t) => [unique("phoenix_accounts_wallet_subaccount_uq").on(t.wallet, t.traderPdaIndex, t.subaccountIndex)],
+  (t) => [
+    unique("phoenix_accounts_wallet_subaccount_uq").on(t.wallet, t.traderPdaIndex, t.subaccountIndex),
+    check("phoenix_accounts_subaccount_index_positive", sql`${t.subaccountIndex} > 0`),
+  ],
 );
 
 /** One-use Sign-In With Solana nonces: the exact message issued, consumed once on sign-in. */

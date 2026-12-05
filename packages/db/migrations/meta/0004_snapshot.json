@@ -1,5 +1,5 @@
 {
-  "id": "a3154d58-c16f-4a2c-a66f-89edb27614a2",
+  "id": "e5936573-3a25-4f52-a1b7-ab91952716c2",
   "prevId": "dde18637-dac2-4731-99fb-442ffd3f90ec",
   "version": "7",
   "dialect": "postgresql",
@@ -510,7 +510,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "phoenix_accounts_subaccount_index_positive": {
+          "name": "phoenix_accounts_subaccount_index_positive",
+          "value": "\"phoenix_accounts\".\"subaccount_index\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.prediction_orders": {

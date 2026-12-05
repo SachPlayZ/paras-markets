@@ -8,7 +8,8 @@ CREATE TABLE "phoenix_accounts" (
 	"delegated_at" timestamp with time zone,
 	"swept_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "phoenix_accounts_wallet_subaccount_uq" UNIQUE("wallet","trader_pda_index","subaccount_index")
+	CONSTRAINT "phoenix_accounts_wallet_subaccount_uq" UNIQUE("wallet","trader_pda_index","subaccount_index"),
+	CONSTRAINT "phoenix_accounts_subaccount_index_positive" CHECK ("phoenix_accounts"."subaccount_index" > 0)
 );
 --> statement-breakpoint
 ALTER TABLE "phoenix_accounts" ADD CONSTRAINT "phoenix_accounts_strategy_id_strategies_id_fk" FOREIGN KEY ("strategy_id") REFERENCES "public"."strategies"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint

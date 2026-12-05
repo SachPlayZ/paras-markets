@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { addressFromSecretKey, isSolanaAddress } from "./domain/address";
 
 const bool = (def: boolean) => z.stringbool().default(def);
 const int = (def: number) => z.coerce.number().int().positive().default(def);
@@ -20,7 +21,7 @@ const envSchema = z
     JUPITER_API_KEY: z.string().optional(),
     KEEPER_SECRET_KEY: z.string().optional(),
     /** Public key of the global Keeper (ADR-0001); web needs it to build Delegation, never the secret. */
-    PARAS_KEEPER_ADDRESS: z.string().optional(),
+    PARAS_KEEPER_ADDRESS: z.string().refine(isSolanaAddress, "must be a base58 32-byte address").optional(),
     /** Phoenix referral code used to activate new traders (server only). */
     PHOENIX_REFERRAL_CODE: z.string().optional(),
     TELEGRAM_BOT_TOKEN: z.string().optional(),
@@ -34,6 +35,16 @@ const envSchema = z
     message: "Replay odds source is disabled in live mode",
     path: ["PARAS_ODDS_SOURCE"],
   });
+
+/**
+ * Boot check for the Keeper: when both are set, the public key derived from
+ * KEEPER_SECRET_KEY must equal PARAS_KEEPER_ADDRESS (the key users delegate to).
+ */
+export function assertKeeperKeyMatches(config: { keeperSecretKey?: string; keeperAddress?: string }): void {
+  if (!config.keeperSecretKey || !config.keeperAddress) return;
+  if (addressFromSecretKey(config.keeperSecretKey) !== config.keeperAddress)
+    throw new Error("KEEPER_SECRET_KEY does not match PARAS_KEEPER_ADDRESS");
+}
 
 export type Config = ReturnType<typeof loadConfig>;
 

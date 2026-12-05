@@ -1,6 +1,6 @@
 import { getCompiledTransactionMessageDecoder, getTransactionDecoder, type Rpc } from "@solana/kit";
 import { describe, expect, it } from "vitest";
-import { createRiseOnboarding, type UnsignedTx } from "../index";
+import { createRiseOnboarding, UpstreamError, type UnsignedTx } from "../index";
 import { wallet } from "./harness";
 
 const PROGRAM = "11111111111111111111111111111111";
@@ -94,5 +94,15 @@ describe("Rise onboarding adapter", () => {
     const tx = await chain.buildRevokeTx({ wallet: user, subaccountIndex: 3 });
     expect(inspect(tx)).toEqual({ version: 0, feePayer: user, signed: false, markers: [4] });
     expect(calls[0]?.params).toMatchObject({ traderWallet: user, traderSubaccountIndex: 3, newPositionAuthority: user });
+  });
+
+  it("surfaces an RPC failure as UpstreamError", async () => {
+    const chain = createRiseOnboarding({
+      apiUrl: "https://phoenix.test",
+      rpcUrl: "http://rpc.test",
+      client: { exchange: { ready: async () => {} }, ixs: { buildDelegateTrader: async () => ix(4, user) } } as never,
+      rpc: { getLatestBlockhash: () => ({ send: async () => Promise.reject(new Error("rpc 429")) }) } as never,
+    });
+    await expect(chain.buildRevokeTx({ wallet: user, subaccountIndex: 1 })).rejects.toBeInstanceOf(UpstreamError);
   });
 });
