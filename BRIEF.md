@@ -144,6 +144,7 @@ interface PerpExecutor {
 ### 5.5 `prediction-exec` — interface `PredictionExecutor`
 - `SimPredictionExecutor` — paper YES buy at `buyYesPriceUsd`; shares = usd / price; mark at `sellYesPriceUsd`; auto-settles at $1/$0 on market `result`.
 - `JupiterPredictionExecutor` — builds the order via the Next.js API route (holds `JUPITER_API_KEY`), returns the unsigned tx to the browser, the user signs, then it records the signature and polls order status. **Never** signed by the keeper. On resolution the dashboard shows "Claim winnings" (user-signed; no auto-claim, Q18b). A failed YES order does **not** block arming (Q26).
+- Implemented as the user-signed `LiveYesOrders` port (#13): on Live, arming does not buy YES; the user orders afterwards via `/api/prediction/order`.
 
 ### 5.6 `sizing`
 - Inputs: `marginUsd`, `leverage`, `price`, the market's `baseLotsDecimals`.

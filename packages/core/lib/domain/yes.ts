@@ -14,3 +14,6 @@ export function yesPositionValueMicroUsd(shares: bigint, priceMicroUsd: bigint):
 export function yesSettlementMicroUsd(shares: bigint, result: MarketResult): bigint {
   return result === "yes" ? yesPositionValueMicroUsd(shares, YES_SETTLEMENT_PRICE_MICRO_USD) : 0n;
 }
+
+/** Jupiter rejects orders under $5 ("Minimum order is $5"); Live YES Legs are checked before calling it. */
+export const MIN_LIVE_YES_ORDER_MICRO_USD = 5_000_000n;

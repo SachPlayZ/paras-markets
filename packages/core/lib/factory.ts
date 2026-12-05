@@ -8,6 +8,7 @@ import type {
   OddsTarget,
   PerpExecutor,
   PerpPriceSource,
+  LiveYesOrders,
   PredictionExecutor,
   Ports,
 } from "./ports";
@@ -28,6 +29,8 @@ export interface Externals {
   perp?: PerpExecutor;
   /** YES Leg executor override (tests, or a future live executor). */
   prediction?: PredictionExecutor;
+  /** Live YES order builder (Jupiter write API); omit when JUPITER_API_KEY is unset. */
+  liveYes?: LiveYesOrders;
   loadReplay(file: string): ReplayPath;
 }
 
@@ -59,7 +62,8 @@ export function createPorts(config: Config, ext: Externals): Ports {
     (mode === "paper"
       ? createSimPredictionExecutor()
       : {
-          buyYes: () => Promise.reject(new Error("Live YES execution not implemented")), // #13
+          // The Live YES Leg is user-signed through `liveYes`, never bought by the app at arm time.
+          buyYes: () => Promise.reject(new Error("Live YES Leg is user-signed: use the order route")),
         });
 
   return {
@@ -79,6 +83,7 @@ export function createPorts(config: Config, ext: Externals): Ports {
     catalog: ext.catalog,
     perp,
     prediction,
+    liveYes: mode === "live" ? (ext.liveYes ?? null) : null,
     notifier: ext.notifier,
   };
 }

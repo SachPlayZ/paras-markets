@@ -37,7 +37,7 @@ The perpetual-futures position a Strategy opens on Phoenix when its Trigger fire
 _Avoid_: Trade, hedge, exposure
 
 **YES Leg**:
-The optional YES position on the watched Market, bought by the user when arming a Strategy.
+The optional YES position on the watched Market, bought by the user when arming a Strategy. In Live the user signs the order through the `LiveYesOrders` port and arming does not buy YES.
 _Avoid_: Prediction trade, side bet
 
 **Related Symbols**:

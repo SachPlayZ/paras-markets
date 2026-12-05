@@ -179,6 +179,37 @@ export interface PredictionExecutor {
   }): Promise<PredictionFill>;
 }
 
+/** Jupiter order status; `pending` is ours for "Jupiter has no history for it yet". */
+export type YesOrderStatus = "pending" | "created" | "partiallyfilled" | "filled" | "failed";
+
+/** An unsigned base64 transaction for the user's wallet to sign; Paras never signs it. */
+export interface UnsignedJupiterTx {
+  transaction: string;
+  txMeta: { blockhash: string; lastValidBlockHeight: number } | null;
+}
+
+export interface BuiltYesOrder extends UnsignedJupiterTx {
+  orderPubkey: string;
+  positionPubkey: string;
+  /** Jupiter's `order.contracts`, kept verbatim (units undocumented). */
+  contracts: string | null;
+}
+
+/**
+ * Live YES Leg writes against Jupiter Prediction (key held server-side). Every
+ * method only BUILDS a transaction or reads status: the user signs and submits,
+ * the Keeper never calls this (BRIEF 5.5).
+ */
+export interface LiveYesOrders {
+  buildBuy(p: { wallet: string; marketId: string; depositMicroUsd: bigint }): Promise<BuiltYesOrder>;
+  /** Right after submit Jupiter may know nothing yet: that reads as `pending`. */
+  orderStatus(orderPubkey: string): Promise<YesOrderStatus>;
+  /** Close before resolution. */
+  buildClose(p: { positionPubkey: string }): Promise<UnsignedJupiterTx>;
+  /** Throws DomainError YES_NOT_SETTLED before the Market resolves. */
+  buildClaim(p: { wallet: string; positionPubkey: string }): Promise<UnsignedJupiterTx>;
+}
+
 export type AlertType = "PERP_OPENED" | "FAILED" | "EXPIRED" | "AUTO_CLOSED" | "LIQUIDATED";
 
 export interface Alert {
@@ -275,5 +306,7 @@ export interface Ports {
   catalog: MarketCatalog;
   perp: PerpExecutor;
   prediction: PredictionExecutor;
+  /** Live YES order building; null when Jupiter writes are not configured (or in Paper). */
+  liveYes: LiveYesOrders | null;
   notifier: Notifier;
 }

@@ -23,6 +23,8 @@ export type {
   PerpFill,
   PerpPosition,
   PerpPriceSource,
+  BuiltYesOrder,
+  LiveYesOrders,
   PhoenixOnboarding,
   Ports,
   PredictionExecutor,
@@ -32,7 +34,9 @@ export type {
   RiskCaps,
   TraderOnChain,
   TraderStatus,
+  UnsignedJupiterTx,
   UnsignedTx,
+  YesOrderStatus,
 } from "./lib/ports";
 export { addressFromSecretKey, isSolanaAddress } from "./lib/domain/address";
 export { DomainError, UpstreamError, type DomainErrorCode } from "./lib/domain/errors";
@@ -90,6 +94,10 @@ export {
   type JupiterOddsSource,
 } from "./lib/adapters/jupiter-odds";
 export { createRiseOnboarding, type RiseOnboardingOptions } from "./lib/adapters/rise-onboarding";
+export {
+  createJupiterLiveYesOrders,
+  type JupiterLiveYesOptions,
+} from "./lib/adapters/jupiter-live-yes";
 export { createPhoenixPriceSource, type PhoenixPriceOptions } from "./lib/adapters/phoenix-price";
 export { createPhoenixMarketCatalog, type PhoenixCatalogOptions } from "./lib/adapters/phoenix-catalog";
 export { decimalToMicro } from "./lib/adapters/decimal";

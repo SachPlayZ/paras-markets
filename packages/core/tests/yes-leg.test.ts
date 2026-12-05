@@ -154,19 +154,18 @@ describe("YES Leg failures never block arming", () => {
     expect(failed.payload).toMatchObject({ error: "jupiter order rejected", usdMicroUsd: "3000000" });
   });
 
-  it("a live YES Leg rejects but arming still succeeds (live executor lands in #13)", async () => {
+  it("a live YES Leg is not bought at arm time: no order, no failure (user signs it later)", async () => {
     const h = await createHarness({
       markPriceMicroUsd: MARK,
       liveOdds: yesOdds().source,
       env: { PARAS_MODE: "live" },
     });
 
-    const s = await h.paras.armStrategy(armInput());
+    const s = await h.paras.armStrategy(armInput({ yesMicroUsd: 5_000_000n }));
 
-    expect(s).toMatchObject({ status: "ARMED", mode: "live" });
+    expect(s).toMatchObject({ status: "ARMED", mode: "live", yesMicroUsd: 5_000_000n });
     expect(await h.store.getPredictionOrders(s.id)).toEqual([]);
-    const failed = (await h.store.listActivity(s.id)).find((a) => a.type === "YES_LEG_FAILED")!;
-    expect(failed.payload.error).toMatch(/Live YES execution not implemented/);
+    expect((await h.store.listActivity(s.id)).some((a) => a.type === "YES_LEG_FAILED")).toBe(false);
   });
 });
 
