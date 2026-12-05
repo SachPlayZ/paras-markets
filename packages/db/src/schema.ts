@@ -1,0 +1,140 @@
+import {
+  bigint,
+  bigserial,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+// Money is integer micro-USD (bigint); lots are bigint; Probabilities and fees are
+// integer parts-per-million. Never floats (BRIEF §8).
+
+export const MODES = ["paper", "live"] as const;
+export const TRIGGER_TYPES = ["PROB_ABOVE", "PROB_BELOW", "RESOLVED_YES", "RESOLVED_NO"] as const;
+export const SIDES = ["long", "short"] as const;
+export const STRATEGY_STATUSES = [
+  "DRAFT",
+  "ARMED",
+  "EXECUTING",
+  "OPEN",
+  "CLOSED",
+  "CANCELLED",
+  "EXPIRED",
+  "FAILED",
+  "LIQUIDATED",
+] as const;
+export const CLOSE_REASONS = ["USER", "RESOLVED"] as const;
+export const ODDS_SOURCES = ["live", "replay"] as const;
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+const microUsd = (name: string) => bigint(name, { mode: "bigint" });
+
+export const users = pgTable("users", {
+  wallet: text("wallet").primaryKey(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const strategies = pgTable(
+  "strategies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    wallet: text("wallet")
+      .notNull()
+      .references(() => users.wallet),
+    mode: text("mode", { enum: MODES }).notNull(),
+    thesis: text("thesis"),
+    eventId: text("event_id").notNull(),
+    marketId: text("market_id").notNull(),
+    triggerType: text("trigger_type", { enum: TRIGGER_TYPES }).notNull(),
+    thresholdPpm: integer("threshold_ppm").notNull(),
+    confirmationsSeen: integer("confirmations_seen").notNull().default(0),
+    symbol: text("symbol").notNull(),
+    side: text("side", { enum: SIDES }).notNull(),
+    marginMicroUsd: microUsd("margin_micro_usd").notNull(),
+    leverage: integer("leverage").notNull(),
+    slippageBps: integer("slippage_bps").notNull(),
+    baseLots: bigint("base_lots", { mode: "bigint" }).notNull(),
+    baseLotsDecimals: integer("base_lots_decimals").notNull(),
+    takerFeePpm: integer("taker_fee_ppm").notNull(),
+    autoClose: boolean("auto_close").notNull().default(true),
+    closeReason: text("close_reason", { enum: CLOSE_REASONS }),
+    yesMicroUsd: microUsd("yes_micro_usd"),
+    oddsSource: text("odds_source", { enum: ODDS_SOURCES }).notNull(),
+    replayFile: text("replay_file"),
+    status: text("status", { enum: STRATEGY_STATUSES }).notNull(),
+    armedAt: ts("armed_at"),
+    expiresAt: ts("expires_at").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("strategies_mode_status_idx").on(t.mode, t.status), index("strategies_wallet_idx").on(t.wallet)],
+);
+
+export const executions = pgTable("executions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  strategyId: uuid("strategy_id")
+    .notNull()
+    .unique()
+    .references(() => strategies.id),
+  mode: text("mode", { enum: MODES }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  txSignature: text("tx_signature"),
+  filledBaseLots: bigint("filled_base_lots", { mode: "bigint" }),
+  fillPriceMicroUsd: microUsd("fill_price_micro_usd"),
+  feeMicroUsd: microUsd("fee_micro_usd"),
+  executedAt: ts("executed_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const paperPositions = pgTable(
+  "paper_positions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    strategyId: uuid("strategy_id")
+      .notNull()
+      .references(() => strategies.id),
+    mode: text("mode", { enum: MODES }).notNull().default("paper"),
+    kind: text("kind", { enum: ["perp", "yes"] }).notNull(),
+    side: text("side", { enum: SIDES }),
+    /** Perp: base lots. YES: shares in micro-units. */
+    size: bigint("size", { mode: "bigint" }).notNull(),
+    entryPriceMicroUsd: microUsd("entry_price_micro_usd").notNull(),
+    status: text("status", { enum: ["open", "closed"] }).notNull(),
+    openedAt: ts("opened_at").notNull(),
+    closedAt: ts("closed_at"),
+  },
+  (t) => [unique("paper_positions_strategy_kind_uq").on(t.strategyId, t.kind)],
+);
+
+export const oddsSnapshots = pgTable(
+  "odds_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    marketId: text("market_id").notNull(),
+    ts: ts("ts").notNull(),
+    probPpm: integer("prob_ppm").notNull(),
+  },
+  (t) => [index("odds_snapshots_market_ts_idx").on(t.marketId, t.ts)],
+);
+
+export const activity = pgTable(
+  "activity",
+  {
+    // Serial so same-timestamp rows keep insertion order.
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    strategyId: uuid("strategy_id").references(() => strategies.id),
+    wallet: text("wallet").notNull(),
+    mode: text("mode", { enum: MODES }).notNull(),
+    type: text("type").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    ts: ts("ts").notNull(),
+  },
+  (t) => [index("activity_wallet_mode_ts_idx").on(t.wallet, t.mode, t.ts)],
+);

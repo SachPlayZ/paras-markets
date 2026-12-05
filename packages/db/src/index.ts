@@ -1,0 +1,19 @@
+import { fileURLToPath } from "node:url";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import * as schema from "./schema";
+
+export * from "./schema";
+export { schema };
+
+/** Any Drizzle Postgres database over this schema (node-postgres in prod, PGlite in tests). */
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+
+export type Strategy = typeof schema.strategies.$inferSelect;
+export type NewStrategy = typeof schema.strategies.$inferInsert;
+export type Mode = (typeof schema.MODES)[number];
+export type TriggerType = (typeof schema.TRIGGER_TYPES)[number];
+export type Side = (typeof schema.SIDES)[number];
+export type StrategyStatus = (typeof schema.STRATEGY_STATUSES)[number];
+export type OddsSourceKind = (typeof schema.ODDS_SOURCES)[number];
+
+export const migrationsFolder = fileURLToPath(new URL("../migrations", import.meta.url));
