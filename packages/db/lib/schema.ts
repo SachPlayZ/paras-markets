@@ -159,6 +159,26 @@ export const activity = pgTable(
   (t) => [index("activity_wallet_mode_ts_idx").on(t.wallet, t.mode, t.ts)],
 );
 
+/**
+ * Telegram links: a one-time `link_token` (issued by `POST /api/telegram/link`)
+ * is claimed once by the bot's `/start <token>`, binding `chat_id` to `wallet`.
+ * A wallet may have several chats; an unclaimed token expires.
+ */
+export const telegramLinks = pgTable(
+  "telegram_links",
+  {
+    linkToken: text("link_token").primaryKey(),
+    wallet: text("wallet")
+      .notNull()
+      .references(() => users.wallet),
+    chatId: text("chat_id"),
+    expiresAt: ts("expires_at").notNull(),
+    linkedAt: ts("linked_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("telegram_links_wallet_idx").on(t.wallet)],
+);
+
 /** One-use Sign-In With Solana nonces: the exact message issued, consumed once on sign-in. */
 export const authNonces = pgTable("auth_nonces", {
   nonce: text("nonce").primaryKey(),

@@ -43,6 +43,14 @@ export {
 } from "./lib/app/paras";
 export { createAuth, AuthError, CHALLENGE_TTL_MS, SESSION_TTL_MS, type Auth, type AuthOptions } from "./lib/app/auth";
 export {
+  createTelegramLinker,
+  telegramDeepLink,
+  TELEGRAM_LINK_TTL_MS,
+  type TelegramLink,
+  type TelegramLinker,
+  type TelegramLinkerOptions,
+} from "./lib/app/telegram";
+export {
   createApi,
   createStrategySchema,
   DEFAULT_EVENT_CATEGORY,
@@ -71,4 +79,13 @@ export {
 export { createPhoenixPriceSource, type PhoenixPriceOptions } from "./lib/adapters/phoenix-price";
 export { createPhoenixMarketCatalog, type PhoenixCatalogOptions } from "./lib/adapters/phoenix-catalog";
 export { decimalToMicro } from "./lib/adapters/decimal";
-export type { FetchLike, HttpOptions, HttpResponseLike } from "./lib/adapters/http";
+export type { FetchLike, HttpOptions, HttpRequestInit, HttpResponseLike } from "./lib/adapters/http";
+export {
+  createTelegramBot,
+  createTelegramNotifier,
+  formatTelegramAlert,
+  TELEGRAM_API_BASE_URL,
+  type TelegramBot,
+  type TelegramBotOptions,
+  type TelegramUpdate,
+} from "./lib/adapters/telegram";

@@ -39,7 +39,12 @@ type Harness = Awaited<ReturnType<typeof createHarness>>;
 
 function apiFor(h: Harness, events: EventCatalog = noEvents) {
   const auth = createAuth({ store: h.store, clock: h.clock, secret: SECRET, domain: "paras.test" });
-  return createApi({ paras: h.paras, auth, events });
+  return createApi({
+    paras: h.paras,
+    auth,
+    events,
+    telegram: { store: h.store, clock: h.clock, botUsername: "paras_test_bot" },
+  });
 }
 
 async function signedIn(api: ReturnType<typeof apiFor>) {
@@ -277,6 +282,24 @@ describe("Strategies over the API", () => {
       status: 200,
       body: { strategy: { status: "CLOSED", closeReason: "USER" } },
     });
+  });
+
+  it("issues a one-time Telegram deep link for the signed-in wallet", async () => {
+    const h = await createHarness();
+    const api = apiFor(h);
+    const w = await signedIn(api);
+
+    expect((await api.telegramLink(undefined)).status).toBe(401);
+
+    const res = await api.telegramLink(w.token);
+    expect(res.status).toBe(201);
+    const { link } = res.body as { link: { token: string; url: string; expiresAt: string } };
+    expect(link.url).toBe(`https://t.me/paras_test_bot?start=${link.token}`);
+    expect(link.expiresAt).toBe("2026-12-08T12:10:00.000Z");
+
+    expect(await h.store.claimTelegramLink(link.token, "chat-1", h.clock.now())).toBe(true);
+    expect(await h.store.claimTelegramLink(link.token, "chat-2", h.clock.now())).toBe(false);
+    expect(await h.store.listTelegramChats(w.address)).toEqual(["chat-1"]);
   });
 
   it("keeps paper and live rows apart over one database", async () => {

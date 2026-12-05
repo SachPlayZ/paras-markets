@@ -10,9 +10,12 @@ import {
   createPhoenixMarketCatalog,
   createPhoenixPriceSource,
   createPorts,
+  createTelegramBot,
+  createTelegramNotifier,
   loadConfig,
   replayPathSchema,
   type ExternalCallLogger,
+  type Notifier,
 } from "@paras/core";
 import { startKeeper } from "./keeper";
 
@@ -36,13 +39,21 @@ const liveOdds = createJupiterOddsSource({
   log,
 });
 
+// The Telegram bot runs in this process; without TELEGRAM_BOT_TOKEN alerts stay on the console.
+const notifier: Notifier = config.telegramBotToken
+  ? createTelegramNotifier({ botToken: config.telegramBotToken, store, log })
+  : { notify: async (a) => console.log(JSON.stringify({ msg: "alert", ...a })) };
+const telegramBot = config.telegramBotToken
+  ? createTelegramBot({ botToken: config.telegramBotToken, store, clock, log })
+  : null;
+
 const ports = createPorts(config, {
   store,
   clock,
   price,
   catalog,
   liveOdds,
-  notifier: { notify: async (a) => console.log(JSON.stringify({ msg: "alert", ...a })) },
+  notifier,
   loadReplay: (file) => replayPathSchema.parse(JSON.parse(readFileSync(new URL(file, replaysDir), "utf8"))),
 });
 const paras = createParas(ports);
@@ -54,10 +65,12 @@ const keeper = await startKeeper({
   port: config.port,
   tick: paras.keeperTick,
 });
-console.log(JSON.stringify({ msg: "keeper started", mode: config.mode, port: keeper.port }));
+telegramBot?.start();
+console.log(JSON.stringify({ msg: "keeper started", mode: config.mode, port: keeper.port, telegram: telegramBot !== null }));
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, async () => {
+    await telegramBot?.stop();
     await keeper.stop();
     await pool.end();
     process.exit(0);

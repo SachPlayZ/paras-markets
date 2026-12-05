@@ -47,6 +47,9 @@ function build(): Api {
     paras: createParas(ports),
     auth: createAuth({ store, clock, secret: config.sessionSecret, domain: config.webDomain }),
     events: createJupiterEventCatalog(jupiter),
+    telegram: config.telegramBotUsername
+      ? { store, clock, botUsername: config.telegramBotUsername }
+      : undefined,
     log: (err) => console.error(err),
   });
 }
