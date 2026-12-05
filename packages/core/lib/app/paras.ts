@@ -1,9 +1,10 @@
 import type { OddsSourceKind, Side, Strategy, TriggerType } from "@paras/db";
-import type { MarketSnapshot, PerpFill, Ports } from "../ports";
+import type { MarketInfo, MarketSnapshot, PerpFill, Ports } from "../ports";
 import { DomainError } from "../domain/errors";
 import { DEFAULT_SLIPPAGE_BPS, MAX_SLIPPAGE_BPS, maxAllowedLeverage } from "../domain/risk";
 import { minimumMarginForOneLot, sizeBaseLots } from "../domain/sizing";
 import { isResolvedTrigger, nextConfirmations, triggerHolds } from "../domain/trigger";
+import { suggestRelatedSymbols } from "../domain/related-symbols";
 
 export interface ArmStrategyInput {
   wallet: string;
@@ -256,9 +257,77 @@ export function createParas(ports: Ports) {
     }
   }
 
+  /**
+   * Read every watched Market once per loop: one Jupiter Event request per Event
+   * when the live source supports it, otherwise one Market read per Strategy.
+   * Odds snapshots are written for every Market watched with live odds.
+   */
+  async function readWatchedSnapshots(watched: Strategy[]): Promise<{
+    snapshots: Map<string, MarketSnapshot>;
+    errors: TickResult["errors"];
+  }> {
+    const snapshots = new Map<string, MarketSnapshot>();
+    const oddsRows = new Map<string, number>();
+    const errors: TickResult["errors"] = [];
+    const record = (s: Strategy, snapshot: MarketSnapshot) => {
+      snapshots.set(s.id, snapshot);
+      // odds_snapshots is real Market history (it feeds charts): never write Replay odds into it.
+      if (s.oddsSource === "live" && snapshot.probPpm !== null && !oddsRows.has(s.marketId))
+        oddsRows.set(s.marketId, snapshot.probPpm);
+    };
+
+    const getEvent = ports.liveOdds.getEvent;
+    if (getEvent) {
+      const liveByEvent = new Map<string, Strategy[]>();
+      for (const s of watched) {
+        if (s.oddsSource !== "live") continue;
+        const group = liveByEvent.get(s.eventId) ?? [];
+        group.push(s);
+        liveByEvent.set(s.eventId, group);
+      }
+      for (const [eventId, group] of liveByEvent) {
+        try {
+          const event = await getEvent.call(ports.liveOdds, eventId);
+          const byMarket = new Map(event.markets.map((m) => [m.marketId, m]));
+          for (const s of group) {
+            const m = byMarket.get(s.marketId);
+            if (m) record(s, { probPpm: m.probPpm, result: m.result, closeTime: m.closeTime });
+            else errors.push({ strategyId: s.id, error: `Market ${s.marketId} not found in Event ${eventId}` });
+          }
+        } catch (err) {
+          for (const s of group) errors.push({ strategyId: s.id, error: errorMessage(err) });
+        }
+      }
+    } else {
+      for (const s of watched) {
+        if (s.oddsSource !== "live") continue;
+        try {
+          record(s, await ports.liveOdds.getMarketSnapshot(s.marketId));
+        } catch (err) {
+          errors.push({ strategyId: s.id, error: errorMessage(err) });
+        }
+      }
+    }
+
+    for (const s of watched) {
+      if (s.oddsSource !== "replay") continue;
+      try {
+        record(s, await ports.oddsFor(s).getMarketSnapshot(s.marketId));
+      } catch (err) {
+        errors.push({ strategyId: s.id, error: errorMessage(err) });
+      }
+    }
+
+    await store.insertOddsSnapshots(
+      [...oddsRows].map(([marketId, probPpm]) => ({ marketId, probPpm })),
+      clock.now(),
+    );
+    return { snapshots, errors };
+  }
+
   /** Expire, confirm, or fire one ARMED Strategy. Returns true if this call fired it. */
-  async function evaluateArmed(s: Strategy, now: Date): Promise<boolean> {
-    const market = await ports.oddsFor(s).getMarketSnapshot(s.marketId);
+  async function evaluateArmed(s: Strategy, now: Date, snapshot?: MarketSnapshot): Promise<boolean> {
+    const market = snapshot ?? (await ports.oddsFor(s).getMarketSnapshot(s.marketId));
     const closed = now.getTime() >= s.expiresAt.getTime();
 
     if (closed && isResolvedTrigger(s.triggerType)) {
@@ -281,17 +350,19 @@ export function createParas(ports: Ports) {
 
   /** One keeper loop run for the configured Mode. */
   async function keeperTick(): Promise<TickResult> {
-    // Kill switch: no Trigger evaluation, no Perp Leg executions.
+    // Kill switch: no reads, no Trigger evaluation, no Perp Leg executions.
     if (!ports.keeperEnabled) return { armedCount: await store.countArmed(mode), fired: [], errors: [] };
 
+    const watched = await store.listWatched(mode);
+    const { snapshots, errors } = await readWatchedSnapshots(watched);
     const fired: string[] = [];
-    const errors: TickResult["errors"] = [];
     const now = clock.now();
 
     // One Strategy's failure (e.g. an odds fetch) must not block the others.
-    for (const s of await store.listArmed(mode)) {
+    for (const s of watched) {
+      if (s.status !== "ARMED" || errors.some((e) => e.strategyId === s.id)) continue;
       try {
-        if (await evaluateArmed(s, now)) fired.push(s.id);
+        if (await evaluateArmed(s, now, snapshots.get(s.id))) fired.push(s.id);
       } catch (err) {
         errors.push({ strategyId: s.id, error: errorMessage(err) });
       }
@@ -302,7 +373,26 @@ export function createParas(ports: Ports) {
     return { armedCount: await store.countArmed(mode), fired, errors };
   }
 
-  return { armStrategy, cancelStrategy, keeperTick };
+  /** Related Symbols for an Event: advisory Perp suggestions from the live catalog. */
+  async function relatedSymbols(eventId: string): Promise<MarketInfo[]> {
+    const getEvent = ports.liveOdds.getEvent;
+    if (!getEvent) throw new Error("Live odds source does not support Event reads");
+    const [event, markets] = await Promise.all([
+      getEvent.call(ports.liveOdds, eventId),
+      ports.catalog.listMarkets(),
+    ]);
+    return suggestRelatedSymbols(
+      {
+        category: event.category,
+        title: event.title,
+        tags: event.tags,
+        marketTitles: event.markets.map((m) => m.title),
+      },
+      markets,
+    );
+  }
+
+  return { armStrategy, cancelStrategy, keeperTick, relatedSymbols };
 }
 
 export type Paras = ReturnType<typeof createParas>;

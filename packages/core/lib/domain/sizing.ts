@@ -13,7 +13,11 @@ export function sizeBaseLots(p: {
   baseLotsDecimals: number;
 }): bigint {
   assertSizable(p);
-  return (p.marginMicroUsd * BigInt(p.leverage) * 10n ** BigInt(p.baseLotsDecimals)) / p.priceMicroUsd;
+  const notional = p.marginMicroUsd * BigInt(p.leverage);
+  // Micro-priced markets have negative lot decimals (1 lot = 10^-d base units).
+  return p.baseLotsDecimals >= 0
+    ? (notional * 10n ** BigInt(p.baseLotsDecimals)) / p.priceMicroUsd
+    : notional / (p.priceMicroUsd * 10n ** BigInt(-p.baseLotsDecimals));
 }
 
 /**
@@ -26,5 +30,7 @@ export function minimumMarginForOneLot(p: {
   baseLotsDecimals: number;
 }): bigint {
   assertSizable(p);
-  return ceilDiv(p.priceMicroUsd, BigInt(p.leverage) * 10n ** BigInt(p.baseLotsDecimals));
+  return p.baseLotsDecimals >= 0
+    ? ceilDiv(p.priceMicroUsd, BigInt(p.leverage) * 10n ** BigInt(p.baseLotsDecimals))
+    : ceilDiv(p.priceMicroUsd * 10n ** BigInt(-p.baseLotsDecimals), BigInt(p.leverage));
 }

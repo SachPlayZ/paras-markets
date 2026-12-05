@@ -1,4 +1,4 @@
-// Pure domain rules (no I/O): sizing, risk caps and Trigger evaluation.
+// Pure domain rules (no I/O): sizing, risk caps, Trigger evaluation, Related Symbols.
 export { minimumMarginForOneLot, sizeBaseLots } from "./lib/domain/sizing";
 export {
   DEFAULT_SLIPPAGE_BPS,
@@ -8,3 +8,8 @@ export {
   maxAllowedLeverage,
 } from "./lib/domain/risk";
 export { isResolvedTrigger, nextConfirmations, triggerHolds } from "./lib/domain/trigger";
+export {
+  EVENT_CATEGORY_SYMBOLS,
+  suggestRelatedSymbols,
+  type RelatedSymbolInput,
+} from "./lib/domain/related-symbols";
