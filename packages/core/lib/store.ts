@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import {
   activity,
   authNonces,
@@ -7,6 +7,7 @@ import {
   paperPositions,
   predictionOrders,
   strategies,
+  telegramLinks,
   users,
   type Db,
   type Mode,
@@ -348,6 +349,59 @@ export function createDrizzleStore(db: Db) {
         )
         .orderBy(desc(activity.ts), desc(activity.id))
         .limit(500),
+
+    /**
+     * Issue a pending Telegram link token. Any earlier pending token for the
+     * wallet is dropped: only the latest deep link can bind a chat.
+     */
+    async insertTelegramLink(input: { wallet: string; linkToken: string; expiresAt: Date }, at: Date) {
+      await db.transaction(async (tx) => {
+        await tx.insert(users).values({ wallet: input.wallet }).onConflictDoNothing();
+        // Only unclaimed tokens expire; a claimed link outlives its token.
+        await tx
+          .delete(telegramLinks)
+          .where(and(lt(telegramLinks.expiresAt, at), isNull(telegramLinks.linkedAt)));
+        await tx
+          .delete(telegramLinks)
+          .where(and(eq(telegramLinks.wallet, input.wallet), isNull(telegramLinks.linkedAt)));
+        await tx.insert(telegramLinks).values({ ...input, createdAt: at });
+      });
+    },
+
+    /**
+     * One-use claim: bind `chat_id` to the token's wallet only while the token
+     * is unclaimed and unexpired. Concurrent `/start` updates race on the WHERE.
+     */
+    async claimTelegramLink(linkToken: string, chatId: string, at: Date): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(telegramLinks)
+          .set({ chatId, linkedAt: at })
+          .where(
+            and(
+              eq(telegramLinks.linkToken, linkToken),
+              isNull(telegramLinks.linkedAt),
+              gt(telegramLinks.expiresAt, at),
+            ),
+          )
+          .returning();
+        if (!row) return false;
+        // A chat belongs to one wallet: drop its earlier link instead of duplicating alerts.
+        await tx
+          .delete(telegramLinks)
+          .where(and(eq(telegramLinks.chatId, chatId), ne(telegramLinks.linkToken, linkToken)));
+        return true;
+      });
+    },
+
+    /** Every chat linked to a wallet (one alert goes to each). */
+    async listTelegramChats(wallet: string): Promise<string[]> {
+      const rows = await db
+        .select({ chatId: telegramLinks.chatId })
+        .from(telegramLinks)
+        .where(and(eq(telegramLinks.wallet, wallet), isNotNull(telegramLinks.chatId)));
+      return [...new Set(rows.map((r) => r.chatId!))];
+    },
 
     /** Issue a nonce, dropping expired ones so unanswered challenges don't pile up. */
     async insertAuthNonce(n: { nonce: string; wallet: string; message: string; expiresAt: Date }, at: Date) {

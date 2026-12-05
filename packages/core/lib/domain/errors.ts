@@ -11,7 +11,8 @@ export type DomainErrorCode =
   | "INVALID_YES_AMOUNT"
   | "STRATEGY_NOT_FOUND"
   | "STRATEGY_NOT_ARMED"
-  | "STRATEGY_NOT_OPEN";
+  | "STRATEGY_NOT_OPEN"
+  | "TELEGRAM_NOT_CONFIGURED";
 
 /**
  * A rejected command with a stable code and machine-readable details (e.g. the

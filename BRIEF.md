@@ -279,6 +279,7 @@ JUPITER_PREDICTION_API_URL=https://api.jup.ag/prediction/v1
 JUPITER_API_KEY=                        # server only
 KEEPER_SECRET_KEY=                      # global Keeper keypair, VM only (ADR-0001)
 TELEGRAM_BOT_TOKEN=                     # VM only
+TELEGRAM_BOT_USERNAME=                  # bot username without @, for t.me deep links
 SESSION_SECRET=
 ```
 Never commit `.env`. Ship `.env.example`.

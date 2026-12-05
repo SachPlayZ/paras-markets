@@ -20,6 +20,8 @@ const envSchema = z
     JUPITER_API_KEY: z.string().optional(),
     KEEPER_SECRET_KEY: z.string().optional(),
     TELEGRAM_BOT_TOKEN: z.string().optional(),
+    /** Bot username (no @), used to build `https://t.me/<bot>?start=<token>` deep links. */
+    TELEGRAM_BOT_USERNAME: z.string().optional(),
     SESSION_SECRET: z.string().optional(),
     /** Domain named in the Sign-In With Solana message. */
     PARAS_WEB_DOMAIN: z.string().default("localhost:3000"),
@@ -51,6 +53,7 @@ export function loadConfig(env: Record<string, string | undefined>) {
     jupiterApiKey: e.JUPITER_API_KEY,
     keeperSecretKey: e.KEEPER_SECRET_KEY,
     telegramBotToken: e.TELEGRAM_BOT_TOKEN,
+    telegramBotUsername: e.TELEGRAM_BOT_USERNAME,
     sessionSecret: e.SESSION_SECRET,
     webDomain: e.PARAS_WEB_DOMAIN,
   };

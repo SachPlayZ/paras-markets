@@ -22,6 +22,13 @@
       "when": 1796446784291,
       "tag": "0002_cynical_morph",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796447532500,
+      "tag": "0003_dark_miracleman",
+      "breakpoints": true
     }
   ]
 }

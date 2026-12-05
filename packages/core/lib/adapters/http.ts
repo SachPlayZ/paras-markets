@@ -7,7 +7,14 @@ export interface HttpResponseLike {
   json(): Promise<unknown>;
 }
 
-export type FetchLike = (url: string, init?: { headers?: Record<string, string> }) => Promise<HttpResponseLike>;
+export interface HttpRequestInit {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  signal?: AbortSignal;
+}
+
+export type FetchLike = (url: string, init?: HttpRequestInit) => Promise<HttpResponseLike>;
 
 /** Shared adapter options: injectable fetch/clock for tests, structured call log. */
 export interface HttpOptions {

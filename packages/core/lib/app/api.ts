@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { ODDS_SOURCES, SIDES, TRIGGER_TYPES } from "@paras/db";
 import { DomainError, type DomainErrorCode } from "../domain/errors";
-import type { EventCatalog } from "../ports";
+import type { Clock, EventCatalog } from "../ports";
+import type { Store } from "../store";
 import { AuthError, type Auth } from "./auth";
 import type { Paras } from "./paras";
+import { createTelegramLinker } from "./telegram";
 
 /** Event tab shown first (BRIEF Q32). */
 export const DEFAULT_EVENT_CATEGORY = "economics";
@@ -59,6 +61,7 @@ const STATUS_BY_CODE: Partial<Record<DomainErrorCode, number>> = {
   STRATEGY_NOT_FOUND: 404,
   STRATEGY_NOT_ARMED: 409,
   STRATEGY_NOT_OPEN: 409,
+  TELEGRAM_NOT_CONFIGURED: 503,
 };
 
 class UpstreamError extends Error {
@@ -81,7 +84,21 @@ export function toJson(v: unknown): unknown {
  * core command, map the outcome to a status and JSON body. Next.js routes only
  * move bytes and cookies in and out of these.
  */
-export function createApi(deps: { paras: Paras; auth: Auth; events: EventCatalog; log?: (err: unknown) => void }) {
+export interface TelegramApiDeps {
+  store: Store;
+  clock: Clock;
+  /** Bot username without the leading @ (TELEGRAM_BOT_USERNAME). */
+  botUsername: string;
+}
+
+export function createApi(deps: {
+  paras: Paras;
+  auth: Auth;
+  events: EventCatalog;
+  /** Omit when Telegram is not configured: the link route then answers 503. */
+  telegram?: TelegramApiDeps;
+  log?: (err: unknown) => void;
+}) {
   const { paras, auth, events } = deps;
 
   async function run(fn: () => Promise<ApiResponse>): Promise<ApiResponse> {
@@ -162,6 +179,15 @@ export function createApi(deps: { paras: Paras; auth: Auth; events: EventCatalog
 
     activity: (token: SessionToken, query: unknown) =>
       authed(token, async (wallet) => ok({ activity: await paras.listActivity(wallet, activityQuerySchema.parse(query).strategyId) })),
+
+    /** Issue a one-time Telegram link deep link for the signed-in wallet. */
+    telegramLink: (token: SessionToken) =>
+      authed(token, async (wallet) => {
+        if (!deps.telegram)
+          throw new DomainError("TELEGRAM_NOT_CONFIGURED", "Telegram linking is not configured on this server");
+        const link = await createTelegramLinker(deps.telegram).link(wallet);
+        return ok({ link }, 201);
+      }),
   };
 }
 
