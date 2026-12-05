@@ -263,7 +263,13 @@ describe("concurrency", () => {
   it("two concurrent ticks claim an ARMED Strategy exactly once", async () => {
     // Barrier: both ticks read the ARMED row (listArmed precedes the snapshot)
     // and only then race on the claim.
-    const snapshot = { probPpm: 800_000, result: null, closeTime: CLOSE };
+    const snapshot = {
+      probPpm: 800_000,
+      buyYesPriceMicroUsd: null,
+      sellYesPriceMicroUsd: null,
+      result: null,
+      closeTime: CLOSE,
+    };
     let arrivals = 0;
     let gated = false;
     let release!: () => void;
@@ -371,7 +377,13 @@ describe("concurrency", () => {
 
 describe("tick isolation", () => {
   it("one Strategy's odds failure does not stop the others firing", async () => {
-    const good = { probPpm: 800_000, result: null, closeTime: CLOSE };
+    const good = {
+      probPpm: 800_000,
+      buyYesPriceMicroUsd: null,
+      sellYesPriceMicroUsd: null,
+      result: null,
+      closeTime: CLOSE,
+    };
     let down = false;
     const odds: OddsSource = {
       async getMarketSnapshot(marketId) {

@@ -7,7 +7,8 @@ export type DomainErrorCode =
   | "INVALID_MARKET_PRICE"
   | "ORDER_BELOW_MIN_LOT"
   | "MARGIN_ABOVE_MAX"
-  | "TOO_MANY_OPEN_STRATEGIES";
+  | "TOO_MANY_OPEN_STRATEGIES"
+  | "INVALID_YES_AMOUNT";
 
 /**
  * A rejected command with a stable code and machine-readable details (e.g. the

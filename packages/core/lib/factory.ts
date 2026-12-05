@@ -1,8 +1,19 @@
 import type { Config } from "./config";
 import type { Store } from "./store";
-import type { Clock, MarketCatalog, Notifier, OddsSource, OddsTarget, PerpExecutor, PerpPriceSource, Ports } from "./ports";
+import type {
+  Clock,
+  MarketCatalog,
+  Notifier,
+  OddsSource,
+  OddsTarget,
+  PerpExecutor,
+  PerpPriceSource,
+  PredictionExecutor,
+  Ports,
+} from "./ports";
 import { createReplayOddsSource, type ReplayPath } from "./adapters/replay-odds";
 import { createSimPerpExecutor } from "./adapters/sim-perp";
+import { createSimPredictionExecutor } from "./adapters/sim-prediction";
 import { LIVE_MAX_OPEN_STRATEGIES_PER_WALLET } from "./domain/risk";
 
 export interface Externals {
@@ -15,6 +26,8 @@ export interface Externals {
   liveOdds?: OddsSource;
   /** Perp executor override (tests, or a future live executor). */
   perp?: PerpExecutor;
+  /** YES Leg executor override (tests, or a future live executor). */
+  prediction?: PredictionExecutor;
   loadReplay(file: string): ReplayPath;
 }
 
@@ -40,6 +53,14 @@ export function createPorts(config: Config, ext: Externals): Ports {
           openMarket: () => Promise.reject(new Error("Live Perp execution not implemented")), // #12
         });
 
+  const prediction =
+    ext.prediction ??
+    (mode === "paper"
+      ? createSimPredictionExecutor()
+      : {
+          buyYes: () => Promise.reject(new Error("Live YES execution not implemented")), // #13
+        });
+
   return {
     mode,
     keeperEnabled: config.keeperEnabled,
@@ -55,6 +76,7 @@ export function createPorts(config: Config, ext: Externals): Ports {
     price: ext.price,
     catalog: ext.catalog,
     perp,
+    prediction,
     notifier: ext.notifier,
   };
 }

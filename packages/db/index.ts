@@ -15,5 +15,6 @@ export type TriggerType = (typeof schema.TRIGGER_TYPES)[number];
 export type Side = (typeof schema.SIDES)[number];
 export type StrategyStatus = (typeof schema.STRATEGY_STATUSES)[number];
 export type OddsSourceKind = (typeof schema.ODDS_SOURCES)[number];
+export type PredictionOrder = typeof schema.predictionOrders.$inferSelect;
 
 export const migrationsFolder = fileURLToPath(new URL("./migrations", import.meta.url));
