@@ -41,6 +41,8 @@ export interface MarketInfo {
   baseLotsDecimals: number;
   takerFeePpm: number;
   maxLeverage: number;
+  /** Maintenance margin as basis points of notional (Phoenix riskFactors.maintenanceBps). */
+  maintenanceMarginBps: number;
 }
 
 export interface MarketCatalog {
@@ -53,6 +55,13 @@ export interface PerpFill {
   priceMicroUsd: bigint;
   feeMicroUsd: bigint;
   txSignature: string | null;
+}
+
+/** An open Perp Leg as the executor sees it: side, size, and average entry. */
+export interface PerpPosition {
+  side: Side;
+  sizeBaseLots: bigint;
+  entryPriceMicroUsd: bigint;
 }
 
 /**
@@ -69,9 +78,13 @@ export interface PerpExecutor {
     baseLots: bigint;
     slippageBps: number;
   }): Promise<PerpFill>;
+  /** Reduce-only close of the whole Perp Leg. */
+  close(p: { strategyId: string; symbol: string; slippageBps?: number }): Promise<PerpFill>;
+  /** null when no Perp Leg is open (e.g. the venue already liquidated it). */
+  getPosition(p: { strategyId: string; symbol: string }): Promise<PerpPosition | null>;
 }
 
-export type AlertType = "PERP_OPENED" | "FAILED" | "EXPIRED";
+export type AlertType = "PERP_OPENED" | "FAILED" | "EXPIRED" | "AUTO_CLOSED" | "LIQUIDATED";
 
 export interface Alert {
   type: AlertType;

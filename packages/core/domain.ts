@@ -8,3 +8,9 @@ export {
   maxAllowedLeverage,
 } from "./lib/domain/risk";
 export { isResolvedTrigger, nextConfirmations, triggerHolds } from "./lib/domain/trigger";
+export {
+  liquidationCheck,
+  positionPnlMicroUsd,
+  type LiquidationCheck,
+  type LiquidationInput,
+} from "./lib/domain/liquidation";

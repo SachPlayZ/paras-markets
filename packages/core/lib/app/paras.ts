@@ -1,9 +1,10 @@
-import type { OddsSourceKind, Side, Strategy, TriggerType } from "@paras/db";
-import type { MarketSnapshot, PerpFill, Ports } from "../ports";
+import type { CloseReason, OddsSourceKind, Side, Strategy, TriggerType } from "@paras/db";
+import type { MarketResult, MarketSnapshot, PerpFill, Ports } from "../ports";
 import { DomainError } from "../domain/errors";
 import { DEFAULT_SLIPPAGE_BPS, MAX_SLIPPAGE_BPS, maxAllowedLeverage } from "../domain/risk";
 import { minimumMarginForOneLot, sizeBaseLots } from "../domain/sizing";
 import { isResolvedTrigger, nextConfirmations, triggerHolds } from "../domain/trigger";
+import { liquidationCheck, positionPnlMicroUsd, type LiquidationCheck } from "../domain/liquidation";
 
 export interface ArmStrategyInput {
   wallet: string;
@@ -135,6 +136,8 @@ export function createParas(ports: Ports) {
         expiresAt,
         thesis: input.thesis ?? null,
         replayFile: input.replayFile ?? null,
+        // Auto-close is forced off for RESOLVED_* Triggers: the result already fired them.
+        autoClose: isResolvedTrigger(input.triggerType) ? false : (input.autoClose ?? true),
         slippageBps,
         mode,
         baseLots,
@@ -153,6 +156,141 @@ export function createParas(ports: Ports) {
     const cancelled = await store.transition(id, "ARMED", "CANCELLED", clock.now());
     if (!cancelled) throw new Error(`Strategy ${id} is not ARMED`);
     return cancelled;
+  }
+
+  /** Close an OPEN Perp Leg on user command. Scoped to the owning wallet. */
+  async function closePerp(id: string, wallet: string): Promise<Strategy> {
+    const s = await store.getStrategy(id);
+    if (!s) throw new Error(`Strategy ${id} not found`);
+    if (s.wallet !== wallet) throw new Error(`Strategy ${id} belongs to another wallet`);
+    if (s.status !== "OPEN") throw new Error(`Strategy ${id} is not OPEN`);
+    if (!(await closePosition(s, "CLOSED", "USER", clock.now()))) throw new Error(`Strategy ${id} is not OPEN`);
+    return (await store.getStrategy(id))!;
+  }
+
+  /**
+   * Claim OPEN → CLOSED/LIQUIDATED and flatten the Perp Leg. The transition is
+   * the claim, so a concurrent tick or a user close racing Auto-close never
+   * double-closes. The executor contract guarantees a throw means nothing was
+   * placed: reopen the Strategy so a later tick or the user can retry.
+   */
+  async function closePosition(
+    s: Strategy,
+    to: "CLOSED" | "LIQUIDATED",
+    closeReason: CloseReason | null,
+    at: Date,
+    extra: Record<string, unknown> = {},
+  ): Promise<boolean> {
+    const claimed = await store.transition(s.id, "OPEN", to, at, { closeReason, ...extra }, { closeReason });
+    if (!claimed) return false;
+
+    try {
+      const position = await ports.perp.getPosition({ strategyId: s.id, symbol: s.symbol });
+      if (!position) {
+        await store.recordActivity({
+          strategyId: s.id,
+          wallet: s.wallet,
+          mode: s.mode,
+          type: "CLOSE_SKIPPED",
+          payload: { closeReason, reason: "NO_OPEN_POSITION" },
+          at,
+        });
+        return true;
+      }
+
+      const fill = await ports.perp.close({ strategyId: s.id, symbol: s.symbol, slippageBps: s.slippageBps });
+      const exec = await store.getExecution(s.id);
+      const openFeeMicroUsd = exec?.feeMicroUsd ?? 0n;
+      const realisedPnlMicroUsd =
+        positionPnlMicroUsd({
+          side: position.side,
+          sizeBaseLots: fill.filledBaseLots,
+          entryPriceMicroUsd: position.entryPriceMicroUsd,
+          priceMicroUsd: fill.priceMicroUsd,
+          baseLotsDecimals: s.baseLotsDecimals,
+        }) -
+        openFeeMicroUsd -
+        fill.feeMicroUsd;
+
+      await store.recordActivity({
+        strategyId: s.id,
+        wallet: s.wallet,
+        mode: s.mode,
+        type: "CLOSE_FILLED",
+        payload: {
+          closeReason,
+          filledBaseLots: fill.filledBaseLots.toString(),
+          exitPriceMicroUsd: fill.priceMicroUsd.toString(),
+          feeMicroUsd: fill.feeMicroUsd.toString(),
+          openFeeMicroUsd: openFeeMicroUsd.toString(),
+          realisedPnlMicroUsd: realisedPnlMicroUsd.toString(),
+          txSignature: fill.txSignature,
+        },
+        at: clock.now(),
+      });
+      return true;
+    } catch (err) {
+      await store.transition(s.id, to, "OPEN", clock.now(), { reason: "CLOSE_FAILED", error: errorMessage(err) }, {
+        closeReason: null,
+      });
+      throw err;
+    }
+  }
+
+  /** OPEN → CLOSED with close_reason RESOLVED; alerts only if this caller won the claim. */
+  async function autoCloseResolved(s: Strategy, result: MarketResult, at: Date) {
+    if (await closePosition(s, "CLOSED", "RESOLVED", at, { result }))
+      await ports.notifier.notify({
+        type: "AUTO_CLOSED",
+        wallet: s.wallet,
+        mode: s.mode,
+        strategyId: s.id,
+        payload: { closeReason: "RESOLVED", result },
+      });
+  }
+
+  /** OPEN → LIQUIDATED when equity ≤ maintenance; alerts only if this caller won the claim. */
+  async function liquidate(s: Strategy, markPriceMicroUsd: bigint, check: LiquidationCheck, at: Date) {
+    const payload = {
+      markPriceMicroUsd: markPriceMicroUsd.toString(),
+      unrealisedPnlMicroUsd: check.unrealisedPnlMicroUsd.toString(),
+      equityMicroUsd: check.equityMicroUsd.toString(),
+      maintenanceMicroUsd: check.maintenanceMicroUsd.toString(),
+    };
+    if (await closePosition(s, "LIQUIDATED", null, at, payload))
+      await ports.notifier.notify({ type: "LIQUIDATED", wallet: s.wallet, mode: s.mode, strategyId: s.id, payload });
+  }
+
+  /**
+   * Refresh one OPEN Perp Leg: liquidate when equity ≤ maintenance, otherwise
+   * Auto-close when its watched Market resolved (if auto_close is on).
+   */
+  async function refreshOpen(s: Strategy, now: Date): Promise<void> {
+    const position = await ports.perp.getPosition({ strategyId: s.id, symbol: s.symbol });
+    if (position) {
+      const market = await ports.catalog.getMarket(s.symbol);
+      if (!market) throw new Error(`Unknown or inactive symbol ${s.symbol}`);
+      const markPriceMicroUsd = await ports.price.getMarkPrice(s.symbol);
+      const exec = await store.getExecution(s.id);
+      const check = liquidationCheck({
+        side: position.side,
+        sizeBaseLots: position.sizeBaseLots,
+        entryPriceMicroUsd: position.entryPriceMicroUsd,
+        markPriceMicroUsd,
+        baseLotsDecimals: s.baseLotsDecimals,
+        marginMicroUsd: s.marginMicroUsd,
+        feesMicroUsd: exec?.feeMicroUsd ?? 0n,
+        maintenanceMarginBps: market.maintenanceMarginBps,
+      });
+      if (check.breached) {
+        await liquidate(s, markPriceMicroUsd, check, now);
+        return;
+      }
+    }
+
+    if (!s.autoClose) return;
+    const market = await ports.oddsFor(s).getMarketSnapshot(s.marketId);
+    if (market.result !== null) await autoCloseResolved(s, market.result, now);
   }
 
   function errorMessage(err: unknown): string {
@@ -281,12 +419,14 @@ export function createParas(ports: Ports) {
 
   /** One keeper loop run for the configured Mode. */
   async function keeperTick(): Promise<TickResult> {
-    // Kill switch: no Trigger evaluation, no Perp Leg executions.
+    // Kill switch: no Trigger evaluation, no Perp Leg executions (open or close).
     if (!ports.keeperEnabled) return { armedCount: await store.countArmed(mode), fired: [], errors: [] };
 
     const fired: string[] = [];
     const errors: TickResult["errors"] = [];
     const now = clock.now();
+    // Snapshot OPEN Perp Legs before firing so a Leg opened this tick is refreshed next tick.
+    const opens = await store.listOpen(mode);
 
     // One Strategy's failure (e.g. an odds fetch) must not block the others.
     for (const s of await store.listArmed(mode)) {
@@ -299,10 +439,19 @@ export function createParas(ports: Ports) {
 
     await retryExecutions();
 
+    // Mark OPEN Perp Legs: liquidation, then Auto-close on resolution.
+    for (const s of opens) {
+      try {
+        await refreshOpen(s, now);
+      } catch (err) {
+        errors.push({ strategyId: s.id, error: errorMessage(err) });
+      }
+    }
+
     return { armedCount: await store.countArmed(mode), fired, errors };
   }
 
-  return { armStrategy, cancelStrategy, keeperTick };
+  return { armStrategy, cancelStrategy, closePerp, keeperTick };
 }
 
 export type Paras = ReturnType<typeof createParas>;

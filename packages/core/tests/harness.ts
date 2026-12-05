@@ -21,7 +21,13 @@ import {
 
 export const FED_EVENT = "POLY-770450";
 export const FED_25BPS_CUT = "POLY-3215006";
-export const SOL: MarketInfo = { symbol: "SOL", baseLotsDecimals: 2, takerFeePpm: 350, maxLeverage: 25 };
+export const SOL: MarketInfo = {
+  symbol: "SOL",
+  baseLotsDecimals: 2,
+  takerFeePpm: 350,
+  maxLeverage: 25,
+  maintenanceMarginBps: 500, // 5% of notional
+};
 
 export function fixtureReplay(file: string) {
   const url = new URL(`../../../fixtures/replays/${file}`, import.meta.url);

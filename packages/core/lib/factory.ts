@@ -38,6 +38,8 @@ export function createPorts(config: Config, ext: Externals): Ports {
       ? createSimPerpExecutor({ price: ext.price, catalog: ext.catalog, store: ext.store, clock: ext.clock })
       : {
           openMarket: () => Promise.reject(new Error("Live Perp execution not implemented")), // #12
+          close: () => Promise.reject(new Error("Live Perp execution not implemented")), // #12
+          getPosition: () => Promise.reject(new Error("Live Perp execution not implemented")), // #12
         });
 
   return {
