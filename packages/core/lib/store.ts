@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import {
   activity,
   authNonces,
@@ -349,7 +349,9 @@ export function createDrizzleStore(db: Db) {
         .orderBy(desc(activity.ts), desc(activity.id))
         .limit(500),
 
-    async insertAuthNonce(n: { nonce: string; wallet: string; message: string; expiresAt: Date }) {
+    /** Issue a nonce, dropping expired ones so unanswered challenges don't pile up. */
+    async insertAuthNonce(n: { nonce: string; wallet: string; message: string; expiresAt: Date }, at: Date) {
+      await db.delete(authNonces).where(lt(authNonces.expiresAt, at));
       await db.insert(authNonces).values(n);
     },
 

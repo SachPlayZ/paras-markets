@@ -169,9 +169,21 @@ describe("Events", () => {
     expect(events[0]!.markets[0]).toMatchObject({ marketId: expect.any(String), title: expect.any(String) });
     expect(typeof events[0]!.markets[0]!.probPpm).toBe("number");
 
-    const url = new URL(j.requested[0]!);
+    const url = new URL(j.requested.find((u) => u.includes("/events?"))!);
     expect(url.searchParams.get("provider")).toBe("polymarket");
     expect(url.searchParams.get("category")).toBe("economics");
+  });
+
+  it("rejects an unknown tab before calling Jupiter for it, and answers 502 when Jupiter fails", async () => {
+    const h = await createHarness();
+    const j = jupiter();
+    const unknown = await apiFor(h, j.catalog).events({ category: "nope" });
+    expect(unknown).toMatchObject({ status: 400, body: { error: "INVALID_INPUT" } });
+    expect(j.requested.some((u) => u.includes("/events?"))).toBe(false);
+
+    const down = createJupiterEventCatalog({ baseUrl: "https://jup.test", fetchImpl: async () => jsonResponse({}, 503) });
+    expect((await apiFor(h, down).event(FED_EVENT)).status).toBe(502);
+    expect((await apiFor(h, down).event("../etc")).status).toBe(400);
   });
 
   it("shows an Event with all its Markets and rules", async () => {
@@ -217,6 +229,11 @@ describe("Strategies over the API", () => {
       "marginMicroUsd",
       "thresholdPpm",
     ]);
+
+    const lowThreshold = await api.createStrategy(w.token, { ...strategyBody, thresholdPpm: 5_000 });
+    expect(lowThreshold).toMatchObject({ status: 400, body: { issues: [{ path: "thresholdPpm" }] } });
+    const resolved = await api.createStrategy(w.token, { ...strategyBody, triggerType: "RESOLVED_YES", thresholdPpm: 0 });
+    expect(resolved.status).toBe(201);
 
     const tooLevered = await api.createStrategy(w.token, { ...strategyBody, leverage: 50 });
     expect(tooLevered).toMatchObject({ status: 400, body: { error: "LEVERAGE_OUT_OF_RANGE" } });

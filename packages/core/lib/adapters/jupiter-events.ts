@@ -6,6 +6,8 @@ import type { EventCatalog, ListedEvent } from "../ports";
 /** Events per category page; Jupiter caps a range at 100. */
 const PAGE_SIZE = 50;
 const PROVIDER = "polymarket";
+/** Bound on cached reads (Event ids come from users). */
+const MAX_CACHE_ENTRIES = 500;
 
 const listSchema = z.object({ data: z.array(jupiterEventSchema) });
 const categoriesSchema = z.object({
@@ -49,6 +51,8 @@ export function createJupiterEventCatalog(o: JupiterEventCatalogOptions): EventC
     const hit = cache.get(key);
     if (hit && now() - hit.at < ttlMs) return hit.value as Promise<T>;
     const value = load();
+    cache.delete(key);
+    if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
     cache.set(key, { at: now(), value });
     value.catch(() => cache.delete(key));
     return value;

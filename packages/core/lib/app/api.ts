@@ -18,13 +18,17 @@ export interface ApiResponse {
 /** Session token from the cookie, or undefined when signed out. */
 export type SessionToken = string | undefined | null;
 
+/** A probability Trigger's threshold is 1–99% (BRIEF §7). */
+const MIN_THRESHOLD_PPM = 10_000;
+const MAX_THRESHOLD_PPM = 990_000;
+
 const microUsd = z.string().regex(/^\d{1,15}$/, "integer micro-USD string").transform(BigInt);
 const uuid = z.uuid();
 
 const challengeSchema = z.object({ wallet: z.string().min(1).max(64) }).strict();
 const signInSchema = z.object({ message: z.string().min(1).max(2000), signature: z.string().min(1).max(128) }).strict();
 const eventsQuerySchema = z.object({ category: z.string().min(1).max(64).default(DEFAULT_EVENT_CATEGORY) });
-const eventIdSchema = z.string().min(1).max(100);
+const eventIdSchema = z.string().regex(/^[\w-]{1,100}$/);
 const activityQuerySchema = z.object({ strategyId: uuid.optional() });
 
 export const createStrategySchema = z
@@ -45,13 +49,23 @@ export const createStrategySchema = z
     replayFile: z.string().regex(/^[\w-]+\.json$/).optional(),
     expiresAt: z.iso.datetime({ offset: true }).transform((s) => new Date(s)).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (b) => !b.triggerType.startsWith("PROB_") || (b.thresholdPpm >= MIN_THRESHOLD_PPM && b.thresholdPpm <= MAX_THRESHOLD_PPM),
+    { message: "Probability threshold must be 1–99%", path: ["thresholdPpm"] },
+  );
 
 const STATUS_BY_CODE: Partial<Record<DomainErrorCode, number>> = {
   STRATEGY_NOT_FOUND: 404,
   STRATEGY_NOT_ARMED: 409,
   STRATEGY_NOT_OPEN: 409,
 };
+
+class UpstreamError extends Error {
+  constructor(cause: unknown) {
+    super("Upstream read failed", { cause });
+  }
+}
 
 /** bigint → decimal string, Date → ISO string, recursively, so the body JSON-encodes losslessly. */
 export function toJson(v: unknown): unknown {
@@ -80,9 +94,20 @@ export function createApi(deps: { paras: Paras; auth: Auth; events: EventCatalog
       if (err instanceof DomainError)
         return { status: STATUS_BY_CODE[err.code] ?? 400, body: { error: err.code, message: err.message, details: err.details } };
       deps.log?.(err);
-      return { status: 500, body: { error: "INTERNAL" } };
+      return err instanceof UpstreamError
+        ? { status: 502, body: { error: "UPSTREAM_UNAVAILABLE" } }
+        : { status: 500, body: { error: "INTERNAL" } };
     }
   }
+
+  /** Event reads hit Jupiter: a failure there is a 502, not our 500. */
+  const upstream = async <T>(read: () => Promise<T>): Promise<T> => {
+    try {
+      return await read();
+    } catch (err) {
+      throw new UpstreamError(err);
+    }
+  };
 
   const ok = (body: unknown, status = 200): ApiResponse => ({ status, body: toJson(body) });
 
@@ -107,12 +132,22 @@ export function createApi(deps: { paras: Paras; auth: Auth; events: EventCatalog
       }),
 
     categories: () =>
-      run(async () => ok({ categories: await events.listCategories(), defaultCategory: DEFAULT_EVENT_CATEGORY })),
+      run(async () => ok({ categories: await upstream(events.listCategories), defaultCategory: DEFAULT_EVENT_CATEGORY })),
 
     events: (query: unknown) =>
-      run(async () => ok({ events: await events.listEvents(eventsQuerySchema.parse(query).category) })),
+      run(async () => {
+        const { category } = eventsQuerySchema.parse(query);
+        // Only real tabs reach Jupiter (and the cache).
+        if (!(await upstream(events.listCategories)).includes(category))
+          throw new z.ZodError([{ code: "custom", path: ["category"], message: `Unknown category ${category}`, input: category }]);
+        return ok({ events: await upstream(() => events.listEvents(category)) });
+      }),
 
-    event: (eventId: unknown) => run(async () => ok({ event: await events.getEvent(eventIdSchema.parse(eventId)) })),
+    event: (eventId: unknown) =>
+      run(async () => {
+        const id = eventIdSchema.parse(eventId);
+        return ok({ event: await upstream(() => events.getEvent(id)) });
+      }),
 
     createStrategy: (token: SessionToken, body: unknown) =>
       authed(token, async (wallet) => ok({ strategy: await paras.armStrategy({ ...createStrategySchema.parse(body), wallet }) }, 201)),

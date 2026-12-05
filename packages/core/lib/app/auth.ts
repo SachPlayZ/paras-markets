@@ -47,7 +47,7 @@ export function createAuth(o: AuthOptions) {
       `Issued At: ${issuedAt.toISOString()}`,
       `Expiration Time: ${expiresAt.toISOString()}`,
     ].join("\n");
-    await o.store.insertAuthNonce({ nonce, wallet, message, expiresAt });
+    await o.store.insertAuthNonce({ nonce, wallet, message, expiresAt }, issuedAt);
     return { message, expiresAt };
   }
 
