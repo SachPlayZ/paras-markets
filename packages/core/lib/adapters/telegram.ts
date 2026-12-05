@@ -4,6 +4,7 @@ import type { Store } from "../store";
 import type { FetchLike } from "./http";
 
 export const TELEGRAM_API_BASE_URL = "https://api.telegram.org";
+const SEND_TIMEOUT_MS = 10_000;
 
 const updateSchema = z.object({
   update_id: z.number(),
@@ -82,7 +83,14 @@ function createBotApi(o: TelegramBaseOptions) {
   const now = o.now ?? (() => Date.now());
 
   /** POST a Bot API method; log latency/outcome but never the URL (it holds the token). */
-  async function call<T>(method: string, body: Record<string, unknown>, schema: z.ZodType<T>, callName: string): Promise<T> {
+  /** Every call is bounded: the Notifier runs inside the keeper tick and must not hang it. */
+  async function call<T>(
+    method: string,
+    body: Record<string, unknown>,
+    schema: z.ZodType<T>,
+    callName: string,
+    timeoutMs = SEND_TIMEOUT_MS,
+  ): Promise<T> {
     const started = now();
     let status: number | undefined;
     try {
@@ -90,6 +98,7 @@ function createBotApi(o: TelegramBaseOptions) {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       status = res.status;
       if (!res.ok) throw new Error(`${callName} HTTP ${res.status}`);
@@ -195,11 +204,13 @@ export function createTelegramBot(o: TelegramBotOptions): TelegramBot {
   }
 
   async function pollOnce(currentOffset = offset): Promise<number> {
+    const pollTimeoutSec = o.pollTimeoutSec ?? 25;
     const res = await call(
       "getUpdates",
-      { offset: currentOffset, timeout: o.pollTimeoutSec ?? 25, allowed_updates: ["message"] },
+      { offset: currentOffset, timeout: pollTimeoutSec, allowed_updates: ["message"] },
       getUpdatesSchema,
       "telegram.getUpdates",
+      (pollTimeoutSec + 10) * 1000,
     );
     for (const update of res.result) await handleUpdate(update);
     return offset;
