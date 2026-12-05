@@ -14,7 +14,9 @@ export type {
   PerpPriceSource,
   Ports,
   ProbabilityPpm,
+  RiskCaps,
 } from "./lib/ports";
+export { DomainError, type DomainErrorCode } from "./lib/domain/errors";
 export { createDrizzleStore, type Store } from "./lib/store";
 export { createPorts, type Externals } from "./lib/factory";
 export { replayPathSchema, type ReplayPath } from "./lib/adapters/replay-odds";

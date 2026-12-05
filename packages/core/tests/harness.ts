@@ -41,14 +41,19 @@ export async function createTestDb(): Promise<Db> {
   return db;
 }
 
-export async function createHarness(opts: { markPriceMicroUsd: bigint; env?: Record<string, string> }) {
+export async function createHarness(opts: {
+  markPriceMicroUsd: bigint;
+  env?: Record<string, string>;
+  price?: PerpPriceSource;
+  catalog?: MarketCatalog;
+}) {
   const db = await createTestDb();
   const store = createDrizzleStore(db);
   const clock = new FakeClock(new Date("2026-12-08T12:00:00Z"));
   const config = loadConfig({ PARAS_MODE: "paper", ...opts.env });
   const alerts: Alert[] = [];
-  const price: PerpPriceSource = { getMarkPrice: async () => opts.markPriceMicroUsd };
-  const catalog: MarketCatalog = { getMarket: async (symbol) => (symbol === SOL.symbol ? SOL : null) };
+  const price: PerpPriceSource = opts.price ?? { getMarkPrice: async () => opts.markPriceMicroUsd };
+  const catalog: MarketCatalog = opts.catalog ?? { getMarket: async (symbol) => (symbol === SOL.symbol ? SOL : null) };
   const ports = createPorts(config, {
     store,
     clock,
@@ -57,5 +62,10 @@ export async function createHarness(opts: { markPriceMicroUsd: bigint; env?: Rec
     notifier: { notify: async (a) => void alerts.push(a) },
     loadReplay: fixtureReplay,
   });
-  return { db, store, clock, alerts, config, paras: createParas(ports) };
+  return { db, store, clock, alerts, config, ports, paras: createParas(ports) };
+}
+
+/** Catalog over an explicit set of active Markets; anything else is unknown. */
+export function marketCatalog(markets: MarketInfo[]): MarketCatalog {
+  return { getMarket: async (symbol) => markets.find((m) => m.symbol === symbol) ?? null };
 }
