@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
 import {
   activity,
   executions,
@@ -64,8 +64,12 @@ export function createDrizzleStore(db: Db) {
       });
     },
 
+    /** Only ARMED Strategies track confirmations; a tick that lost the claim must not write. */
     async setConfirmations(id: string, n: number) {
-      await db.update(strategies).set({ confirmationsSeen: n }).where(eq(strategies.id, id));
+      await db
+        .update(strategies)
+        .set({ confirmationsSeen: n })
+        .where(and(eq(strategies.id, id), eq(strategies.status, "ARMED")));
     },
 
     getStrategy: async (id: string) => (await db.select().from(strategies).where(eq(strategies.id, id)))[0] ?? null,
@@ -76,6 +80,12 @@ export function createDrizzleStore(db: Db) {
         .from(strategies)
         .where(and(eq(strategies.mode, mode), eq(strategies.status, "ARMED"))),
 
+    listExecuting: (mode: Mode) =>
+      db
+        .select()
+        .from(strategies)
+        .where(and(eq(strategies.mode, mode), eq(strategies.status, "EXECUTING"))),
+
     countArmed: async (mode: Mode) =>
       (
         await db
@@ -83,6 +93,19 @@ export function createDrizzleStore(db: Db) {
           .from(strategies)
           .where(and(eq(strategies.mode, mode), eq(strategies.status, "ARMED")))
       )[0]!.n,
+
+    /** An activity row for events that do not change status (e.g. a failed attempt). */
+    async recordActivity(input: {
+      strategyId: string;
+      wallet: string;
+      mode: Mode;
+      type: string;
+      payload?: Record<string, unknown>;
+      at: Date;
+    }) {
+      const { at, payload = {}, ...rest } = input;
+      await db.insert(activity).values({ ...rest, payload, ts: at });
+    },
 
     /** Strategies still holding a slot for the live cap: ARMED, EXECUTING or OPEN. */
     countOpenStrategies: async (wallet: string, mode: Mode) =>
@@ -99,9 +122,34 @@ export function createDrizzleStore(db: Db) {
           )
       )[0]!.n,
 
-    /** One executions row per Strategy; the unique constraint rejects a second. */
+    /**
+     * One executions row per Strategy; the unique constraint rejects a second.
+     * `executedAt` is null while an attempt is in flight and is set when it ends
+     * (fill or recorded failure), so an in-flight attempt is never retried.
+     */
     async startExecution(strategyId: string, mode: Mode) {
-      await db.insert(executions).values({ strategyId, mode, attempts: 1 });
+      await db.insert(executions).values({ strategyId, mode, attempts: 1, executedAt: null });
+    },
+
+    /**
+     * Optimistic retry claim: bump attempts only if the last attempt has ended
+     * (executedAt set) and nobody else bumped it since we read `expectedAttempts`.
+     * Concurrent keeper ticks read the same value; exactly one wins the WHERE.
+     * Marks the new attempt in flight (executedAt null).
+     */
+    async claimExecutionRetry(strategyId: string, expectedAttempts: number) {
+      const [row] = await db
+        .update(executions)
+        .set({ attempts: expectedAttempts + 1, executedAt: null })
+        .where(
+          and(
+            eq(executions.strategyId, strategyId),
+            eq(executions.attempts, expectedAttempts),
+            isNotNull(executions.executedAt),
+          ),
+        )
+        .returning();
+      return row ?? null;
     },
 
     async recordFill(strategyId: string, fill: PerpFill, at: Date) {
@@ -117,8 +165,9 @@ export function createDrizzleStore(db: Db) {
         .where(eq(executions.strategyId, strategyId));
     },
 
-    async recordExecutionError(strategyId: string, error: string) {
-      await db.update(executions).set({ lastError: error }).where(eq(executions.strategyId, strategyId));
+    /** Record a failed attempt; `executedAt` marks it ended and starts the backoff. */
+    async recordExecutionFailure(strategyId: string, error: string, at: Date) {
+      await db.update(executions).set({ lastError: error, executedAt: at }).where(eq(executions.strategyId, strategyId));
     },
 
     getExecution: async (strategyId: string) =>

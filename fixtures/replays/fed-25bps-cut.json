@@ -1,5 +1,6 @@
 {
   "marketId": "POLY-3215006",
+  "closeTime": "2026-12-09T23:59:00Z",
   "points": [
     { "tOffsetSec": 0, "prob": 0.6 },
     { "tOffsetSec": 15, "prob": 0.7 },

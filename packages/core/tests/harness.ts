@@ -13,6 +13,9 @@ import {
   type Clock,
   type MarketCatalog,
   type MarketInfo,
+  type MarketSnapshot,
+  type OddsSource,
+  type PerpExecutor,
   type PerpPriceSource,
 } from "../index";
 
@@ -44,6 +47,8 @@ export async function createTestDb(): Promise<Db> {
 export async function createHarness(opts: {
   markPriceMicroUsd: bigint;
   env?: Record<string, string>;
+  liveOdds?: OddsSource;
+  perp?: PerpExecutor;
   price?: PerpPriceSource;
   catalog?: MarketCatalog;
 }) {
@@ -60,9 +65,35 @@ export async function createHarness(opts: {
     price,
     catalog,
     notifier: { notify: async (a) => void alerts.push(a) },
+    liveOdds: opts.liveOdds ?? scriptedOdds().source,
+    perp: opts.perp,
     loadReplay: fixtureReplay,
   });
-  return { db, store, clock, alerts, config, ports, paras: createParas(ports) };
+  return {
+    db,
+    store,
+    clock,
+    alerts,
+    config,
+    ports,
+    paras: createParas(ports),
+    /** A second application instance over the same Store/ports (concurrency tests). */
+    makeParas: () => createParas(ports),
+  };
+}
+
+/** Scripted live odds: every Strategy sees the current snapshot. */
+export function scriptedOdds(initial: Partial<MarketSnapshot> = {}) {
+  let snapshot: MarketSnapshot = { probPpm: null, result: null, closeTime: null, ...initial };
+  return {
+    source: { getMarketSnapshot: async () => snapshot } satisfies OddsSource,
+    set(next: Partial<MarketSnapshot>) {
+      snapshot = { ...snapshot, ...next };
+    },
+    get current() {
+      return snapshot;
+    },
+  };
 }
 
 /** Catalog over an explicit set of active Markets; anything else is unknown. */

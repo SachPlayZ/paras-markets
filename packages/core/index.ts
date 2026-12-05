@@ -7,7 +7,10 @@ export type {
   Clock,
   MarketCatalog,
   MarketInfo,
+  MarketResult,
+  MarketSnapshot,
   Notifier,
+  OddsTarget,
   OddsSource,
   PerpExecutor,
   PerpFill,
@@ -20,4 +23,11 @@ export { DomainError, type DomainErrorCode } from "./lib/domain/errors";
 export { createDrizzleStore, type Store } from "./lib/store";
 export { createPorts, type Externals } from "./lib/factory";
 export { replayPathSchema, type ReplayPath } from "./lib/adapters/replay-odds";
-export { createParas, type ArmStrategyInput, type Paras, type TickResult } from "./lib/app/paras";
+export {
+  createParas,
+  MAX_EXECUTION_ATTEMPTS,
+  RETRY_BACKOFF_MS,
+  type ArmStrategyInput,
+  type Paras,
+  type TickResult,
+} from "./lib/app/paras";

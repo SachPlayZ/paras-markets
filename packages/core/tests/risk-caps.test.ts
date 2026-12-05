@@ -177,7 +177,7 @@ describe("keeper kill switch", () => {
 
     for (let i = 0; i < 5; i++) {
       const tick = await h.paras.keeperTick();
-      expect(tick).toEqual({ armedCount: 1, fired: [] });
+      expect(tick).toEqual({ armedCount: 1, fired: [], errors: [] });
       h.clock.advance(15_000);
     }
 

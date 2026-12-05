@@ -7,4 +7,4 @@ export {
   MAX_SLIPPAGE_BPS,
   maxAllowedLeverage,
 } from "./lib/domain/risk";
-export { nextConfirmations, triggerHolds } from "./lib/domain/trigger";
+export { isResolvedTrigger, nextConfirmations, triggerHolds } from "./lib/domain/trigger";

@@ -12,7 +12,7 @@ describe("keeper process", () => {
       enabled: true,
       pollIntervalMs: 10,
       port: 0,
-      tick: async () => ({ armedCount: 3 + ticks++, fired: [] }),
+      tick: async () => ({ armedCount: 3 + ticks++, fired: [], errors: [] }),
       now: () => new Date("2026-12-08T12:00:00Z"),
     });
 
