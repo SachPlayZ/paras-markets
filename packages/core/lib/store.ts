@@ -2,6 +2,7 @@ import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
 import {
   activity,
   executions,
+  oddsSnapshots,
   paperPositions,
   strategies,
   users,
@@ -92,6 +93,22 @@ export function createDrizzleStore(db: Db) {
         .select()
         .from(strategies)
         .where(and(eq(strategies.mode, mode), eq(strategies.status, "OPEN"))),
+
+    /** Markets the Keeper records odds for each loop: Armed and Open Strategies. */
+    listWatched: (mode: Mode) =>
+      db
+        .select()
+        .from(strategies)
+        .where(and(eq(strategies.mode, mode), inArray(strategies.status, ["ARMED", "OPEN"]))),
+
+    /** One odds snapshot per watched Market per loop. */
+    async insertOddsSnapshots(rows: { marketId: string; probPpm: number }[], at: Date) {
+      if (rows.length === 0) return;
+      await db.insert(oddsSnapshots).values(rows.map((r) => ({ ...r, ts: at })));
+    },
+
+    getOddsSnapshots: (marketId: string) =>
+      db.select().from(oddsSnapshots).where(eq(oddsSnapshots.marketId, marketId)).orderBy(asc(oddsSnapshots.ts)),
 
     countArmed: async (mode: Mode) =>
       (

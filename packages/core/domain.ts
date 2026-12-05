@@ -1,5 +1,5 @@
-// Pure domain rules (no I/O): sizing, risk caps and Trigger evaluation.
-export { minimumMarginForOneLot, sizeBaseLots } from "./lib/domain/sizing";
+// Pure domain rules (no I/O): sizing, risk caps, Trigger evaluation, Related Symbols.
+export { minimumMarginForOneLot, notionalMicroUsd, sizeBaseLots } from "./lib/domain/sizing";
 export {
   DEFAULT_SLIPPAGE_BPS,
   LIVE_MAX_OPEN_STRATEGIES_PER_WALLET,
@@ -14,3 +14,8 @@ export {
   type LiquidationCheck,
   type LiquidationInput,
 } from "./lib/domain/liquidation";
+export {
+  EVENT_CATEGORY_SYMBOLS,
+  suggestRelatedSymbols,
+  type RelatedSymbolInput,
+} from "./lib/domain/related-symbols";

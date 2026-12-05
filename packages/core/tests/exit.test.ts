@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ArmStrategyInput, MarketSnapshot, OddsSource, PerpPriceSource } from "../index";
+import type { ArmStrategyInput, MarketSnapshot, OddsSource, PerpExecutor, PerpPriceSource } from "../index";
 import { liquidationCheck, positionPnlMicroUsd } from "../domain";
 import { createHarness, FED_25BPS_CUT, FED_EVENT, scriptedOdds } from "./harness";
 
@@ -231,7 +231,7 @@ describe("sim liquidation", () => {
     });
     const s = await open(h);
 
-    // Mark $100: PnL −$5.075, equity −$0.08 against $0.50 maintenance.
+    // Mark $100: PnL −$5.075, equity −$0.08 against $0.20 maintenance (2% of $10 notional).
     price.set(100_000_000n);
     await h.paras.keeperTick();
 
@@ -247,7 +247,7 @@ describe("sim liquidation", () => {
       markPriceMicroUsd: "100000000",
       unrealisedPnlMicroUsd: "-5075000",
       equityMicroUsd: "-80277",
-      maintenanceMicroUsd: "500000",
+      maintenanceMicroUsd: "200000",
     });
     expect(activity.find((a) => a.type === "CLOSE_FILLED")!.payload).toMatchObject({
       closeReason: null,
@@ -258,7 +258,7 @@ describe("sim liquidation", () => {
     expect(h.alerts.map((a) => a.type)).toEqual(["PERP_OPENED", "LIQUIDATED"]);
     expect(h.alerts[1]).toMatchObject({
       strategyId: s.id,
-      payload: { equityMicroUsd: "-80277", maintenanceMicroUsd: "500000" },
+      payload: { equityMicroUsd: "-80277", maintenanceMicroUsd: "200000" },
     });
   });
 
@@ -299,21 +299,53 @@ describe("sim liquidation", () => {
   });
 });
 
+describe("venue liquidation", () => {
+  it("marks an OPEN Strategy LIQUIDATED when its position is gone on read", async () => {
+    const odds = scriptedOdds({ probPpm: 800_000, closeTime: CLOSE });
+    let positionGone = false;
+    const perp: PerpExecutor = {
+      openMarket: async () => ({ filledBaseLots: 10n, priceMicroUsd: MARK, feeMicroUsd: 1n, txSignature: "sig" }),
+      close: async () => {
+        throw new Error("nothing to close");
+      },
+      getPosition: async () =>
+        positionGone ? null : { side: "long", sizeBaseLots: 10n, entryPriceMicroUsd: MARK },
+    };
+    const h = await createHarness({
+      markPriceMicroUsd: MARK,
+      liveOdds: odds.source,
+      perp,
+      env: { PARAS_TRIGGER_CONFIRMATIONS: "1" },
+    });
+    const s = await open(h);
+
+    positionGone = true;
+    await h.paras.keeperTick();
+
+    expect((await h.store.getStrategy(s.id))?.status).toBe("LIQUIDATED");
+    const last = (await h.store.listActivity(s.id)).at(-1)!;
+    expect(last).toMatchObject({ type: "LIQUIDATED", payload: { from: "OPEN", reason: "POSITION_GONE" } });
+    expect(h.alerts.map((a) => a.type)).toEqual(["PERP_OPENED", "LIQUIDATED"]);
+  });
+});
+
 describe("liquidation rule", () => {
-  it("computes PnL and the breach against notional × maintenance bps", () => {
+  it("computes PnL and the breach against Phoenix maintenance margin (initial margin × maintenance bps)", () => {
     const base = {
       sizeBaseLots: 10n,
       entryPriceMicroUsd: 150_750_000n,
       baseLotsDecimals: 2,
       marginMicroUsd: 5_000_000n,
       feesMicroUsd: 5_277n,
-      maintenanceMarginBps: 500,
+      // SOL: 25x max → initial margin 4% of notional; maintenance 50% of that = 2%.
+      maintenanceBps: 5000,
+      maxLeverage: 25,
     };
     const long = liquidationCheck({ ...base, side: "long", markPriceMicroUsd: 100_000_000n });
     expect(long).toEqual({
       unrealisedPnlMicroUsd: -5_075_000n,
       equityMicroUsd: -80_277n,
-      maintenanceMicroUsd: 500_000n,
+      maintenanceMicroUsd: 200_000n, // 2% of the $10 notional at $100
       breached: true,
     });
 

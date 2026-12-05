@@ -1,11 +1,6 @@
 import type { Side } from "@paras/db";
+import { ceilDiv, notionalMicroUsd } from "./sizing";
 
-const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
-
-/** Notional of a Perp Leg at a price: lots × price / 10^baseLotsDecimals. */
-function notionalMicroUsd(sizeBaseLots: bigint, priceMicroUsd: bigint, baseLotsDecimals: number): bigint {
-  return (sizeBaseLots * priceMicroUsd) / 10n ** BigInt(baseLotsDecimals);
-}
 
 /** Mark-to-market PnL at `priceMicroUsd`: long gains as price rises, short as it falls. */
 export function positionPnlMicroUsd(p: {
@@ -29,21 +24,26 @@ export interface LiquidationInput {
   marginMicroUsd: bigint;
   /** Fees already paid on the open, in micro-USD. */
   feesMicroUsd: bigint;
-  /** The Market's maintenance margin, in basis points of notional. */
-  maintenanceMarginBps: number;
+  /** Phoenix riskFactors.maintenanceBps: a fraction of INITIAL margin (see docs/VERIFIED.md). */
+  maintenanceBps: number;
+  /** The Market's max leverage; initial margin = notional / maxLeverage. */
+  maxLeverage: number;
 }
 
 export interface LiquidationCheck {
   unrealisedPnlMicroUsd: bigint;
   /** Margin + unrealised PnL − fees. */
   equityMicroUsd: bigint;
-  /** Notional at the mark × maintenance bps. */
+  /** Initial margin (notional / max leverage) × maintenance bps. */
   maintenanceMicroUsd: bigint;
   /** Equity at or below maintenance: the position is liquidated. */
   breached: boolean;
 }
 
-/** Sim liquidation rule (BRIEF §5.4): equity ≤ maintenance × the Market's risk factor. */
+/**
+ * Sim liquidation rule (BRIEF §5.4): equity ≤ maintenance margin, where
+ * maintenance = notional / maxLeverage × maintenanceBps (Phoenix margin math).
+ */
 export function liquidationCheck(i: LiquidationInput): LiquidationCheck {
   const unrealisedPnlMicroUsd = positionPnlMicroUsd({
     side: i.side,
@@ -54,7 +54,9 @@ export function liquidationCheck(i: LiquidationInput): LiquidationCheck {
   });
   const equityMicroUsd = i.marginMicroUsd + unrealisedPnlMicroUsd - i.feesMicroUsd;
   const notional = notionalMicroUsd(i.sizeBaseLots, i.markPriceMicroUsd, i.baseLotsDecimals);
-  const maintenanceMicroUsd = ceilDiv(notional * BigInt(i.maintenanceMarginBps), 10_000n);
+  // maxLeverage may be fractional (tiers): scale by 100 to stay in integers.
+  const leverageX100 = BigInt(Math.round(i.maxLeverage * 100));
+  const maintenanceMicroUsd = ceilDiv(notional * BigInt(i.maintenanceBps) * 100n, leverageX100 * 10_000n);
   return {
     unrealisedPnlMicroUsd,
     equityMicroUsd,

@@ -7,7 +7,8 @@ const BTC: MarketInfo = {
   baseLotsDecimals: 4,
   takerFeePpm: 500,
   maxLeverage: 40,
-  maintenanceMarginBps: 500,
+  maintenanceBps: 5000,
+  volume24hMicroUsd: 0n,
 };
 
 const armInput = (over: Partial<ArmStrategyInput> = {}): ArmStrategyInput => ({

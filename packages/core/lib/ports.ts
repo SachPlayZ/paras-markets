@@ -21,8 +21,28 @@ export interface MarketSnapshot {
   closeTime: Date | null;
 }
 
+export interface EventMarketSnapshot {
+  marketId: string;
+  title: string;
+  /** null when no usable price exists; a null never fires a Trigger. */
+  probPpm: ProbabilityPpm | null;
+  result: MarketResult | null;
+  closeTime: Date | null;
+}
+
+export interface EventSnapshot {
+  eventId: string;
+  title: string | null;
+  category: string | null;
+  subcategory: string | null;
+  tags: readonly string[];
+  markets: readonly EventMarketSnapshot[];
+}
+
 export interface OddsSource {
   getMarketSnapshot(marketId: string): Promise<MarketSnapshot>;
+  /** Optional batch read: live Jupiter fetches one Event per request. */
+  getEvent?(eventId: string): Promise<EventSnapshot>;
 }
 
 /** The odds-source fields a Strategy carries; replay paths start at arm time. */
@@ -41,14 +61,33 @@ export interface MarketInfo {
   baseLotsDecimals: number;
   takerFeePpm: number;
   maxLeverage: number;
-  /** Maintenance margin as basis points of notional (Phoenix riskFactors.maintenanceBps). */
-  maintenanceMarginBps: number;
+  /**
+   * Phoenix `riskFactors.maintenanceBps`: a fraction of INITIAL margin, not of
+   * notional. Maintenance margin = notional / tier maxLeverage × maintenanceBps / 10_000
+   * (e.g. SOL: 25x, 5000 bps → 2% of notional). See docs/VERIFIED.md.
+   */
+  maintenanceBps: number;
+  volume24hMicroUsd: bigint;
 }
 
 export interface MarketCatalog {
   /** null if the symbol is unknown or inactive. */
   getMarket(symbol: string): Promise<MarketInfo | null>;
+  /** Every active market, for Related Symbols suggestions. */
+  listMarkets(): Promise<MarketInfo[]>;
 }
+
+/** One structured line per external call, with latency and outcome. */
+export interface ExternalCallLog {
+  call: string;
+  outcome: "ok" | "error";
+  latencyMs: number;
+  status?: number;
+  error?: string;
+  detail?: Record<string, unknown>;
+}
+
+export type ExternalCallLogger = (entry: ExternalCallLog) => void;
 
 export interface PerpFill {
   filledBaseLots: bigint;
@@ -116,6 +155,8 @@ export interface Ports {
   triggerConfirmations: number;
   store: Store;
   clock: Clock;
+  /** Live Jupiter reads, also used for Event metadata in Replay mode. */
+  liveOdds: OddsSource;
   /** Odds for one Strategy: live Jupiter or its Replay path. */
   oddsFor(target: OddsTarget): OddsSource;
   price: PerpPriceSource;

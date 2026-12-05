@@ -1,7 +1,7 @@
 import type { Store } from "../store";
+import { ceilDiv, notionalMicroUsd } from "../domain/sizing";
 import type { Clock, MarketCatalog, PerpExecutor, PerpPosition, PerpPriceSource } from "../ports";
 
-const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
 /** Half the slippage in bps: price × (2·10_000 ± bps) / (2·10_000). */
 const HALF_BPS_DENOM = 20_000n;
 
@@ -35,7 +35,7 @@ export function createSimPerpExecutor(deps: {
         side === "long"
           ? ceilDiv(mark * (HALF_BPS_DENOM + bps), HALF_BPS_DENOM)
           : (mark * (HALF_BPS_DENOM - bps)) / HALF_BPS_DENOM;
-      const notional = (baseLots * price) / 10n ** BigInt(market.baseLotsDecimals);
+      const notional = notionalMicroUsd(baseLots, price, market.baseLotsDecimals);
       const fee = ceilDiv(notional * BigInt(market.takerFeePpm), 1_000_000n);
       await deps.store.insertPaperPosition({
         strategyId,
@@ -61,7 +61,7 @@ export function createSimPerpExecutor(deps: {
         position.side === "long"
           ? (mark * (HALF_BPS_DENOM - bps)) / HALF_BPS_DENOM
           : ceilDiv(mark * (HALF_BPS_DENOM + bps), HALF_BPS_DENOM);
-      const notional = (position.sizeBaseLots * price) / 10n ** BigInt(market.baseLotsDecimals);
+      const notional = notionalMicroUsd(position.sizeBaseLots, price, market.baseLotsDecimals);
       const fee = ceilDiv(notional * BigInt(market.takerFeePpm), 1_000_000n);
       await deps.store.closePaperPosition(strategyId, deps.clock.now());
       return { filledBaseLots: position.sizeBaseLots, priceMicroUsd: price, feeMicroUsd: fee, txSignature: null };
