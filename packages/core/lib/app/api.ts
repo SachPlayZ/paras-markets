@@ -37,6 +37,10 @@ const strategyRefSchema = z.object({ strategyId: uuid }).strict();
 const registerSendSchema = z
   .object({ recentBlockhash: z.string().min(1).max(64), signedTransaction: z.string().min(1).max(4000) })
   .strict();
+/** A base58 Solana transaction signature (64 bytes). */
+const confirmBodySchema = z
+  .object({ orderId: uuid, signature: z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{64,90}$/, "base58 transaction signature") })
+  .strict();
 
 export const createStrategySchema = z
   .object({
@@ -74,6 +78,13 @@ const STATUS_BY_CODE: Partial<Record<DomainErrorCode, number>> = {
   SUBACCOUNTS_EXHAUSTED: 409,
   PHOENIX_ACCOUNT_NOT_FOUND: 404,
   ALREADY_ARMED_ON_CHAIN: 409,
+  JUPITER_NOT_CONFIGURED: 503,
+  STRATEGY_NOT_ACTIVE: 409,
+  YES_ORDER_EXISTS: 409,
+  YES_ORDER_NOT_FOUND: 404,
+  YES_ORDER_SIGNATURE_CONFLICT: 409,
+  YES_NO_POSITION: 409,
+  YES_NOT_SETTLED: 409,
 };
 
 /** bigint → decimal string, Date → ISO string, recursively, so the body JSON-encodes losslessly. */
@@ -189,6 +200,34 @@ export function createApi(deps: {
 
     closePerp: (token: SessionToken, id: unknown) =>
       authed(token, async (wallet) => ok({ strategy: await paras.closePerp(uuid.parse(id), wallet) })),
+
+    /** Build the unsigned Live YES buy transaction (JUPITER_API_KEY stays on the server). */
+    buildYesOrder: (token: SessionToken, body: unknown) =>
+      authed(token, async (wallet) => {
+        const { strategyId } = strategyRefSchema.parse(body);
+        return ok(await paras.buildYesOrder(strategyId, wallet), 201);
+      }),
+
+    /** Record the user's signature on a YES order and poll its status once; call again until filled. */
+    confirmYesOrder: (token: SessionToken, body: unknown) =>
+      authed(token, async (wallet) => {
+        const { orderId, signature } = confirmBodySchema.parse(body);
+        return ok(await paras.confirmYesOrder(orderId, wallet, signature));
+      }),
+
+    /** Unsigned close of the YES position, for the user to sign. */
+    closeYes: (token: SessionToken, id: unknown) =>
+      authed(token, async (wallet) => {
+        const strategyId = uuid.parse(id);
+        return ok(await paras.closeYes(strategyId, wallet));
+      }),
+
+    /** Unsigned claim of YES winnings, for the user to sign. Paras never claims on its own. */
+    claimYes: (token: SessionToken, id: unknown) =>
+      authed(token, async (wallet) => {
+        const strategyId = uuid.parse(id);
+        return ok(await paras.claimYes(strategyId, wallet));
+      }),
 
     activity: (token: SessionToken, query: unknown) =>
       authed(token, async (wallet) => ok({ activity: await paras.listActivity(wallet, activityQuerySchema.parse(query).strategyId) })),

@@ -255,6 +255,122 @@ export function createDrizzleStore(db: Db) {
     getPredictionOrders: (strategyId: string) =>
       db.select().from(predictionOrders).where(eq(predictionOrders.strategyId, strategyId)),
 
+    getPredictionOrder: async (id: string) =>
+      (await db.select().from(predictionOrders).where(eq(predictionOrders.id, id)))[0] ?? null,
+
+    /**
+     * Live YES order awaiting the user's signature. Any older unsigned order of the
+     * Strategy is superseded (failed) in the same transaction.
+     */
+    async insertPendingYesOrder(input: {
+      strategyId: string;
+      mode: Mode;
+      jupiterOrderId: string;
+      jupiterPositionId: string;
+      unsignedBuild: Record<string, unknown>;
+      shares: bigint;
+      avgPriceMicroUsd: bigint;
+      at: Date;
+    }) {
+      return db.transaction(async (tx) => {
+        await tx
+          .update(predictionOrders)
+          .set({ status: "failed" })
+          .where(
+            and(
+              eq(predictionOrders.strategyId, input.strategyId),
+              eq(predictionOrders.status, "pending"),
+              isNull(predictionOrders.txSignature),
+            ),
+          );
+        const [order] = await tx
+          .insert(predictionOrders)
+          .values({
+            strategyId: input.strategyId,
+            mode: input.mode,
+            jupiterOrderId: input.jupiterOrderId,
+            jupiterPositionId: input.jupiterPositionId,
+            unsignedBuild: input.unsignedBuild,
+            shares: input.shares,
+            avgPriceMicroUsd: input.avgPriceMicroUsd,
+            status: "pending",
+            createdAt: input.at,
+          })
+          .returning();
+        return order!;
+      });
+    },
+
+    /**
+     * Record the user's submission signature on an unfilled order that has none yet.
+     * Null when it already has one (the first writer wins), or left that state.
+     */
+    async recordYesSignature(orderId: string, txSignature: string) {
+      const [order] = await db
+        .update(predictionOrders)
+        .set({ txSignature, status: "submitted" })
+        .where(
+          and(
+            eq(predictionOrders.id, orderId),
+            isNull(predictionOrders.txSignature),
+            inArray(predictionOrders.status, ["pending", "submitted"]),
+          ),
+        )
+        .returning();
+      return order ?? null;
+    },
+
+    /** Move an unfilled Live YES order to `partial` or `failed`; null if it was no longer unfilled. */
+    async advanceYesOrder(orderId: string, status: "partial" | "failed") {
+      const [order] = await db
+        .update(predictionOrders)
+        .set({ status })
+        .where(and(eq(predictionOrders.id, orderId), inArray(predictionOrders.status, ["pending", "submitted", "partial"])))
+        .returning();
+      return order ?? null;
+    },
+
+    /**
+     * A Live YES order filled: order, YES position and YES_OPENED activity in one
+     * transaction. The conditional update is the claim, so concurrent confirms write once.
+     */
+    async fillYesOrder(input: {
+      orderId: string;
+      wallet: string;
+      payload: Record<string, unknown>;
+      at: Date;
+    }) {
+      return db.transaction(async (tx) => {
+        const [order] = await tx
+          .update(predictionOrders)
+          .set({ status: "filled" })
+          .where(
+            and(eq(predictionOrders.id, input.orderId), inArray(predictionOrders.status, ["pending", "submitted", "partial"])),
+          )
+          .returning();
+        if (!order) return null;
+        await tx.insert(paperPositions).values({
+          strategyId: order.strategyId,
+          mode: order.mode,
+          kind: "yes",
+          side: "long",
+          size: order.shares,
+          entryPriceMicroUsd: order.avgPriceMicroUsd,
+          status: "open",
+          openedAt: input.at,
+        });
+        await tx.insert(activity).values({
+          strategyId: order.strategyId,
+          wallet: input.wallet,
+          mode: order.mode,
+          type: "YES_OPENED",
+          payload: input.payload,
+          ts: input.at,
+        });
+        return order;
+      });
+    },
+
     /**
      * Every open YES Leg in this Mode, whatever the Perp Leg's status. Returns
      * the Strategy too so the keeper can resolve its Market.

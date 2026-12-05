@@ -8,6 +8,7 @@ import {
   createAuth,
   createDrizzleStore,
   createJupiterEventCatalog,
+  createJupiterLiveYesOrders,
   createJupiterOddsSource,
   createOnboarding,
   createParas,
@@ -41,6 +42,10 @@ function build(): Api {
     price: createPhoenixPriceSource({ baseUrl: config.phoenixApiUrl, log }),
     catalog: createPhoenixMarketCatalog({ baseUrl: config.phoenixApiUrl, log }),
     liveOdds: createJupiterOddsSource(jupiter),
+    // Server-only key: builds Live YES transactions the user signs. Without it the routes answer 503.
+    liveYes: config.jupiterApiKey
+      ? createJupiterLiveYesOrders({ baseUrl: config.jupiterPredictionApiUrl, apiKey: config.jupiterApiKey, log })
+      : undefined,
     notifier: { notify: async (a) => console.log(JSON.stringify({ msg: "alert", ...a })) },
     // Strategy input only admits plain `name.json` replay files.
     loadReplay: (file) => replayPathSchema.parse(JSON.parse(readFileSync(resolve(REPLAYS_DIR, file), "utf8"))),

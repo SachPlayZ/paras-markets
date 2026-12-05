@@ -33,7 +33,11 @@ export const STRATEGY_STATUSES = [
 ] as const;
 export const CLOSE_REASONS = ["USER", "RESOLVED"] as const;
 export const ODDS_SOURCES = ["live", "replay"] as const;
-export const PREDICTION_ORDER_STATUSES = ["filled", "settled"] as const;
+/**
+ * Paper orders are born `filled`. Live YES orders: `pending` (built, unsigned) →
+ * `submitted` (signature recorded) → `partial` | `filled` | `failed`; `settled` on resolution.
+ */
+export const PREDICTION_ORDER_STATUSES = ["pending", "submitted", "partial", "filled", "failed", "settled"] as const;
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const microUsd = (name: string) => bigint(name, { mode: "bigint" });
@@ -105,6 +109,10 @@ export const predictionOrders = pgTable(
       .references(() => strategies.id),
     mode: text("mode", { enum: MODES }).notNull(),
     jupiterOrderId: text("jupiter_order_id"),
+    /** Live only: the Jupiter position the order opens; close and claim target it. */
+    jupiterPositionId: text("jupiter_position_id"),
+    /** Live only: the unsigned build ({ transaction, txMeta, contracts }) handed to the user, kept so a repeated build returns it. */
+    unsignedBuild: jsonb("unsigned_build").$type<Record<string, unknown>>(),
     txSignature: text("tx_signature"),
     /** YES shares in micro-units (1 share = 1_000_000). */
     shares: bigint("shares", { mode: "bigint" }).notNull(),

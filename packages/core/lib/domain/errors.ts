@@ -19,7 +19,16 @@ export type DomainErrorCode =
   | "TRADER_NOT_ACTIVATED"
   | "SUBACCOUNTS_EXHAUSTED"
   | "PHOENIX_ACCOUNT_NOT_FOUND"
-  | "ALREADY_ARMED_ON_CHAIN";
+  | "ALREADY_ARMED_ON_CHAIN"
+  | "JUPITER_NOT_CONFIGURED"
+  | "STRATEGY_NOT_ACTIVE"
+  | "YES_BELOW_MIN_ORDER"
+  | "YES_NO_AMOUNT"
+  | "YES_ORDER_EXISTS"
+  | "YES_ORDER_NOT_FOUND"
+  | "YES_ORDER_SIGNATURE_CONFLICT"
+  | "YES_NO_POSITION"
+  | "YES_NOT_SETTLED";
 
 /**
  * A rejected command with a stable code and machine-readable details (e.g. the

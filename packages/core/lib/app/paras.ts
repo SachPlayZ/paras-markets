@@ -7,6 +7,7 @@ import { isResolvedTrigger, nextConfirmations, triggerHolds } from "../domain/tr
 import { YES_SETTLEMENT_PRICE_MICRO_USD, yesPositionValueMicroUsd, yesSettlementMicroUsd } from "../domain/yes";
 import { liquidationCheck, positionPnlMicroUsd, type LiquidationCheck } from "../domain/liquidation";
 import { suggestRelatedSymbols } from "../domain/related-symbols";
+import { assertMinOrder, createLiveYes } from "./live-yes";
 
 export interface ArmStrategyInput {
   wallet: string;
@@ -79,6 +80,8 @@ export function createParas(ports: Ports) {
       throw new DomainError("INVALID_YES_AMOUNT", "YES Leg amount must be positive", {
         yesMicroUsd: input.yesMicroUsd.toString(),
       });
+    // Jupiter rejects live orders under $5; refuse early rather than at order time.
+    if (mode === "live" && input.yesMicroUsd !== undefined) assertMinOrder(input.yesMicroUsd);
 
     const price = await ports.price.getMarkPrice(input.symbol);
     if (price <= 0n)
@@ -157,8 +160,9 @@ export function createParas(ports: Ports) {
       at,
     );
 
-    // The YES Leg is bought at arm time; a failure is logged and never blocks arming (Q26).
-    await buyYesLeg(armed, snapshot);
+    // Paper buys the YES Leg at arm time; a failure is logged and never blocks arming (Q26).
+    // Live YES is user-signed afterwards through the order route (live-yes.ts).
+    if (mode === "paper") await buyYesLeg(armed, snapshot);
     return armed;
   }
 
@@ -668,7 +672,7 @@ export function createParas(ports: Ports) {
     );
   }
 
-  return { armStrategy, cancelStrategy, closePerp, listStrategies, listActivity, keeperTick, relatedSymbols };
+  return { ...createLiveYes(ports, ownStrategy), armStrategy, cancelStrategy, closePerp, listStrategies, listActivity, keeperTick, relatedSymbols };
 }
 
 export type Paras = ReturnType<typeof createParas>;

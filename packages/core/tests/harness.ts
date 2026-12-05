@@ -13,6 +13,7 @@ import {
   type Alert,
   type Clock,
   type HttpResponseLike,
+  type LiveYesOrders,
   type MarketCatalog,
   type MarketInfo,
   type MarketSnapshot,
@@ -74,6 +75,7 @@ export interface HarnessOptions {
   liveOdds?: OddsSource;
   perp?: PerpExecutor;
   prediction?: PredictionExecutor;
+  liveYes?: LiveYesOrders;
   price?: PerpPriceSource;
   catalog?: MarketCatalog;
 }
@@ -101,6 +103,7 @@ export async function createHarness(opts: HarnessOptions = {}) {
     liveOdds: opts.liveOdds ?? scriptedOdds().source,
     perp: opts.perp,
     prediction: opts.prediction,
+    liveYes: opts.liveYes,
     loadReplay: fixtureReplay,
   });
   return {
