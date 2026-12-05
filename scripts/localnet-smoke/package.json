@@ -1,0 +1,14 @@
+{
+  "name": "@paras/localnet-smoke",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "validator": "./validator.sh",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "@ellipsis-labs/rise": "0.13.0",
+    "@solana/kit": "8.6.0"
+  }
+}
