@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ArmStrategyInput, OddsSource, PerpExecutor, Store } from "../src";
+import type { ArmStrategyInput, OddsSource, PerpExecutor, Store } from "../index";
 import { FED_25BPS_CUT, FED_EVENT, createHarness, scriptedOdds } from "./harness";
 
 const POLL_MS = 15_000;

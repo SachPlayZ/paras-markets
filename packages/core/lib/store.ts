@@ -1,4 +1,4 @@
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import {
   activity,
   executions,
@@ -106,6 +106,21 @@ export function createDrizzleStore(db: Db) {
       const { at, payload = {}, ...rest } = input;
       await db.insert(activity).values({ ...rest, payload, ts: at });
     },
+
+    /** Strategies still holding a slot for the live cap: ARMED, EXECUTING or OPEN. */
+    countOpenStrategies: async (wallet: string, mode: Mode) =>
+      (
+        await db
+          .select({ n: count() })
+          .from(strategies)
+          .where(
+            and(
+              eq(strategies.wallet, wallet),
+              eq(strategies.mode, mode),
+              inArray(strategies.status, ["ARMED", "EXECUTING", "OPEN"]),
+            ),
+          )
+      )[0]!.n,
 
     /** One executions row per Strategy; the unique constraint rejects a second. */
     async startExecution(strategyId: string, mode: Mode, at?: Date) {

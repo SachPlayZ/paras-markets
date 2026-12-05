@@ -79,10 +79,21 @@ export interface Notifier {
   notify(alert: Alert): Promise<void>;
 }
 
+/** Mode-dependent hard caps. null means the cap does not apply in this Mode. */
+export interface RiskCaps {
+  /** Max margin per Strategy. */
+  maxMarginMicroUsd: bigint | null;
+  /** Max Strategies per wallet that are ARMED, EXECUTING or OPEN. */
+  maxOpenStrategiesPerWallet: number | null;
+}
+
 export interface Ports {
   mode: Mode;
+  /** False stops every execution in the keeper tick. */
+  keeperEnabled: boolean;
   /** Odds sources a Strategy may use in this Mode (Replay is paper-only). */
   allowedOddsSources: readonly OddsSourceKind[];
+  risk: RiskCaps;
   triggerConfirmations: number;
   store: Store;
   clock: Clock;

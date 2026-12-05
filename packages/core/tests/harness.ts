@@ -17,7 +17,7 @@ import {
   type OddsSource,
   type PerpExecutor,
   type PerpPriceSource,
-} from "../src";
+} from "../index";
 
 export const FED_EVENT = "POLY-770450";
 export const FED_25BPS_CUT = "POLY-3215006";
@@ -49,21 +49,23 @@ export async function createHarness(opts: {
   env?: Record<string, string>;
   liveOdds?: OddsSource;
   perp?: PerpExecutor;
+  price?: PerpPriceSource;
+  catalog?: MarketCatalog;
 }) {
   const db = await createTestDb();
   const store = createDrizzleStore(db);
   const clock = new FakeClock(new Date("2026-12-08T12:00:00Z"));
   const config = loadConfig({ PARAS_MODE: "paper", ...opts.env });
   const alerts: Alert[] = [];
-  const price: PerpPriceSource = { getMarkPrice: async () => opts.markPriceMicroUsd };
-  const catalog: MarketCatalog = { getMarket: async (symbol) => (symbol === SOL.symbol ? SOL : null) };
+  const price: PerpPriceSource = opts.price ?? { getMarkPrice: async () => opts.markPriceMicroUsd };
+  const catalog: MarketCatalog = opts.catalog ?? { getMarket: async (symbol) => (symbol === SOL.symbol ? SOL : null) };
   const ports = createPorts(config, {
     store,
     clock,
     price,
     catalog,
     notifier: { notify: async (a) => void alerts.push(a) },
-    liveOdds: opts.liveOdds,
+    liveOdds: opts.liveOdds ?? scriptedOdds().source,
     perp: opts.perp,
     loadReplay: fixtureReplay,
   });
@@ -92,4 +94,9 @@ export function scriptedOdds(initial: Partial<MarketSnapshot> = {}) {
       return snapshot;
     },
   };
+}
+
+/** Catalog over an explicit set of active Markets; anything else is unknown. */
+export function marketCatalog(markets: MarketInfo[]): MarketCatalog {
+  return { getMarket: async (symbol) => markets.find((m) => m.symbol === symbol) ?? null };
 }

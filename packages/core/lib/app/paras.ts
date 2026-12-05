@@ -1,6 +1,8 @@
 import type { OddsSourceKind, Side, Strategy, TriggerType } from "@paras/db";
 import type { MarketSnapshot, PerpFill, Ports } from "../ports";
-import { sizeBaseLots } from "../domain/sizing";
+import { DomainError } from "../domain/errors";
+import { DEFAULT_SLIPPAGE_BPS, MAX_SLIPPAGE_BPS, maxAllowedLeverage } from "../domain/risk";
+import { minimumMarginForOneLot, sizeBaseLots } from "../domain/sizing";
 import { isResolvedTrigger, nextConfirmations, triggerHolds } from "../domain/trigger";
 
 export interface ArmStrategyInput {
@@ -14,7 +16,8 @@ export interface ArmStrategyInput {
   side: Side;
   marginMicroUsd: bigint;
   leverage: number;
-  slippageBps: number;
+  /** Defaults to DEFAULT_SLIPPAGE_BPS. */
+  slippageBps?: number;
   autoClose?: boolean;
   oddsSource: OddsSourceKind;
   replayFile?: string;
@@ -40,16 +43,81 @@ export function createParas(ports: Ports) {
 
   async function armStrategy(input: ArmStrategyInput): Promise<Strategy> {
     if (!ports.allowedOddsSources.includes(input.oddsSource))
-      throw new Error(`Odds source ${input.oddsSource} is not allowed in ${mode} mode`);
+      throw new DomainError(
+        "ODDS_SOURCE_NOT_ALLOWED",
+        `Odds source ${input.oddsSource} is not allowed in ${mode} mode`,
+        { mode, oddsSource: input.oddsSource, allowedOddsSources: [...ports.allowedOddsSources] },
+      );
+
     const market = await ports.catalog.getMarket(input.symbol);
-    if (!market) throw new Error(`Unknown or inactive symbol ${input.symbol}`);
+    if (!market) throw new DomainError("UNKNOWN_SYMBOL", `Unknown or inactive symbol ${input.symbol}`, { symbol: input.symbol });
+
+    const maxLeverage = maxAllowedLeverage(market.maxLeverage);
+    if (!Number.isInteger(input.leverage) || input.leverage < 1 || input.leverage > maxLeverage)
+      throw new DomainError(
+        "LEVERAGE_OUT_OF_RANGE",
+        `Leverage must be an integer between 1 and ${maxLeverage}`,
+        { leverage: input.leverage, maxLeverage },
+      );
+
+    const slippageBps = input.slippageBps ?? DEFAULT_SLIPPAGE_BPS;
+    if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > MAX_SLIPPAGE_BPS)
+      throw new DomainError(
+        "SLIPPAGE_OUT_OF_RANGE",
+        `Slippage must be an integer between 0 and ${MAX_SLIPPAGE_BPS} bps`,
+        { slippageBps, maxSlippageBps: MAX_SLIPPAGE_BPS },
+      );
+
     const price = await ports.price.getMarkPrice(input.symbol);
+    if (price <= 0n)
+      throw new DomainError("INVALID_MARKET_PRICE", `No usable mark price for ${input.symbol}`, {
+        symbol: input.symbol,
+        priceMicroUsd: price.toString(),
+      });
+
     const baseLots = sizeBaseLots({
       marginMicroUsd: input.marginMicroUsd,
       leverage: input.leverage,
       priceMicroUsd: price,
       baseLotsDecimals: market.baseLotsDecimals,
     });
+    if (baseLots < 1n) {
+      const minimumMarginMicroUsd = minimumMarginForOneLot({
+        leverage: input.leverage,
+        priceMicroUsd: price,
+        baseLotsDecimals: market.baseLotsDecimals,
+      });
+      throw new DomainError(
+        "ORDER_BELOW_MIN_LOT",
+        `Margin is too small for 1 lot on ${input.symbol}; minimum is ${minimumMarginMicroUsd} micro-USD`,
+        {
+          symbol: input.symbol,
+          baseLots: baseLots.toString(),
+          minimumMarginMicroUsd: minimumMarginMicroUsd.toString(),
+          priceMicroUsd: price.toString(),
+          leverage: input.leverage,
+          baseLotsDecimals: market.baseLotsDecimals,
+        },
+      );
+    }
+
+    const maxMarginMicroUsd = ports.risk.maxMarginMicroUsd;
+    if (maxMarginMicroUsd !== null && input.marginMicroUsd > maxMarginMicroUsd)
+      throw new DomainError("MARGIN_ABOVE_MAX", `Margin exceeds the ${mode} mode cap`, {
+        marginMicroUsd: input.marginMicroUsd.toString(),
+        maxMarginMicroUsd: maxMarginMicroUsd.toString(),
+      });
+
+    const maxOpen = ports.risk.maxOpenStrategiesPerWallet;
+    if (maxOpen !== null) {
+      const openStrategies = await store.countOpenStrategies(input.wallet, mode);
+      if (openStrategies >= maxOpen)
+        throw new DomainError(
+          "TOO_MANY_OPEN_STRATEGIES",
+          `Wallet already has ${openStrategies} open Strategies in ${mode} mode (max ${maxOpen})`,
+          { openStrategies, maxOpenStrategies: maxOpen },
+        );
+    }
 
     const at = clock.now();
     // The Market's closeTime is the Strategy's expiry (BRIEF §5.8).
@@ -65,6 +133,7 @@ export function createParas(ports: Ports) {
         expiresAt,
         thesis: input.thesis ?? null,
         replayFile: input.replayFile ?? null,
+        slippageBps,
         mode,
         baseLots,
         baseLotsDecimals: market.baseLotsDecimals,
@@ -194,6 +263,9 @@ export function createParas(ports: Ports) {
 
   /** One keeper loop run for the configured Mode. */
   async function keeperTick(): Promise<TickResult> {
+    // Kill switch: no Trigger evaluation, no Perp Leg executions.
+    if (!ports.keeperEnabled) return { armedCount: await store.countArmed(mode), fired: [] };
+
     const fired: string[] = [];
     const now = clock.now();
 

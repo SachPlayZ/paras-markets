@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isResolvedTrigger, nextConfirmations, triggerHolds, type MarketSnapshot } from "../src";
+import { isResolvedTrigger, nextConfirmations, triggerHolds } from "../domain";
+import type { MarketSnapshot } from "../index";
 import type { TriggerType } from "@paras/db";
 
 const market = (overrides: Partial<MarketSnapshot> = {}): MarketSnapshot => ({
