@@ -1,0 +1,71 @@
+{
+  "eventId": "POLY-EDGE-CASES",
+  "isActive": true,
+  "isLive": false,
+  "category": "economics",
+  "subcategory": "",
+  "tags": ["edge-cases"],
+  "metadata": {
+    "slug": "probability-edge-cases",
+    "title": "Probability edge cases?",
+    "eventId": "POLY-EDGE-CASES",
+    "closeTime": "2026-12-09T23:59:00Z"
+  },
+  "markets": [
+    {
+      "provider": "polymarket",
+      "marketId": "EDGE-MEAN",
+      "status": "open",
+      "result": null,
+      "title": "Mean of both sides",
+      "pricing": { "buyYesPriceUsd": 600000, "sellYesPriceUsd": 400000 }
+    },
+    {
+      "provider": "polymarket",
+      "marketId": "EDGE-BUY-ONLY",
+      "status": "open",
+      "result": null,
+      "title": "Buy side only",
+      "pricing": { "buyYesPriceUsd": 700000, "sellYesPriceUsd": 0 }
+    },
+    {
+      "provider": "polymarket",
+      "marketId": "EDGE-SELL-ONLY",
+      "status": "open",
+      "result": null,
+      "title": "Sell side only",
+      "pricing": { "buyYesPriceUsd": 0, "sellYesPriceUsd": 300000 }
+    },
+    {
+      "provider": "polymarket",
+      "marketId": "EDGE-BOTH-ZERO",
+      "status": "open",
+      "result": null,
+      "title": "Both sides zero",
+      "pricing": { "buyYesPriceUsd": 0, "sellYesPriceUsd": 0 }
+    },
+    {
+      "provider": "polymarket",
+      "marketId": "EDGE-NULLS",
+      "status": "open",
+      "result": null,
+      "title": "Both sides null",
+      "pricing": { "buyYesPriceUsd": null, "sellYesPriceUsd": null }
+    },
+    {
+      "provider": "polymarket",
+      "marketId": "EDGE-NO-PRICING",
+      "status": "open",
+      "result": null,
+      "title": "No pricing object"
+    },
+    {
+      "provider": "polymarket",
+      "marketId": "EDGE-MISSING-SELL",
+      "status": "open",
+      "result": null,
+      "title": "Missing sell side",
+      "pricing": { "buyYesPriceUsd": 250000 }
+    }
+  ]
+}

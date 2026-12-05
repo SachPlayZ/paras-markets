@@ -11,8 +11,8 @@ export interface Externals {
   price: PerpPriceSource;
   catalog: MarketCatalog;
   notifier: Notifier;
-  /** Live Jupiter odds (#3). */
-  liveOdds?: OddsSource;
+  /** Live Jupiter odds, also the Event metadata source in Replay mode. */
+  liveOdds: OddsSource;
   /** Perp executor override (tests, or a future live executor). */
   perp?: PerpExecutor;
   loadReplay(file: string): ReplayPath;
@@ -28,7 +28,6 @@ export function createPorts(config: Config, ext: Externals): Ports {
       if (!t.replayFile || !t.armedAt) throw new Error("Replay Strategy has no replay file or arm time");
       return createReplayOddsSource({ path: ext.loadReplay(t.replayFile), startAt: t.armedAt, clock: ext.clock });
     }
-    if (!ext.liveOdds) throw new Error("Live odds source not configured"); // OPEN: Jupiter adapter lands in #3
     return ext.liveOdds;
   };
 
@@ -51,6 +50,7 @@ export function createPorts(config: Config, ext: Externals): Ports {
     triggerConfirmations: config.triggerConfirmations,
     store: ext.store,
     clock: ext.clock,
+    liveOdds: ext.liveOdds,
     oddsFor,
     price: ext.price,
     catalog: ext.catalog,

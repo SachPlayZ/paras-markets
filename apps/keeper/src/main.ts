@@ -3,7 +3,17 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { migrationsFolder, schema } from "@paras/db";
-import { createDrizzleStore, createParas, createPorts, loadConfig, replayPathSchema } from "@paras/core";
+import {
+  createDrizzleStore,
+  createJupiterOddsSource,
+  createParas,
+  createPhoenixMarketCatalog,
+  createPhoenixPriceSource,
+  createPorts,
+  loadConfig,
+  replayPathSchema,
+  type ExternalCallLogger,
+} from "@paras/core";
 import { startKeeper } from "./keeper";
 
 const config = loadConfig(process.env);
@@ -13,17 +23,25 @@ const pool = new pg.Pool({ connectionString: config.databaseUrl });
 const db = drizzle(pool, { schema });
 await migrate(db, { migrationsFolder });
 
+const log: ExternalCallLogger = (entry) => console.log(JSON.stringify({ ts: new Date().toISOString(), ...entry }));
 const store = createDrizzleStore(db);
 const clock = { now: () => new Date() };
 const replaysDir = new URL("../../../fixtures/replays/", import.meta.url);
-const notImplemented = (what: string) => () => Promise.reject(new Error(`${what} not implemented`));
+
+const price = createPhoenixPriceSource({ baseUrl: config.phoenixApiUrl, log });
+const catalog = createPhoenixMarketCatalog({ baseUrl: config.phoenixApiUrl, log });
+const liveOdds = createJupiterOddsSource({
+  baseUrl: config.jupiterPredictionApiUrl,
+  apiKey: config.jupiterApiKey,
+  log,
+});
 
 const ports = createPorts(config, {
   store,
   clock,
-  // Phoenix price + catalog and Jupiter odds land in #3; Telegram in #9.
-  price: { getMarkPrice: notImplemented("Phoenix mark price") },
-  catalog: { getMarket: notImplemented("Phoenix market catalog") },
+  price,
+  catalog,
+  liveOdds,
   notifier: { notify: async (a) => console.log(JSON.stringify({ msg: "alert", ...a })) },
   loadReplay: (file) => replayPathSchema.parse(JSON.parse(readFileSync(new URL(file, replaysDir), "utf8"))),
 });

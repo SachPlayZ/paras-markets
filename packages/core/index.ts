@@ -5,6 +5,10 @@ export type {
   Alert,
   AlertType,
   Clock,
+  EventMarketSnapshot,
+  EventSnapshot,
+  ExternalCallLog,
+  ExternalCallLogger,
   MarketCatalog,
   MarketInfo,
   MarketResult,
@@ -31,3 +35,20 @@ export {
   type Paras,
   type TickResult,
 } from "./lib/app/paras";
+export {
+  createJupiterOddsSource,
+  jupiterEventSchema,
+  jupiterMarketSchema,
+  probabilityPpmFromPricing,
+  toEventSnapshot,
+  toMarketSnapshot,
+  type FetchLike,
+  type HttpResponseLike,
+  type JupiterEvent,
+  type JupiterMarket,
+  type JupiterOddsOptions,
+  type JupiterOddsSource,
+} from "./lib/adapters/jupiter-odds";
+export { createPhoenixPriceSource, type PhoenixPriceOptions } from "./lib/adapters/phoenix-price";
+export { createPhoenixMarketCatalog, type PhoenixCatalogOptions } from "./lib/adapters/phoenix-catalog";
+export { decimalToMicroUsd } from "./lib/adapters/decimal";
