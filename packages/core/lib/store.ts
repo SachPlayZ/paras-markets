@@ -2,6 +2,7 @@ import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
 import {
   activity,
   executions,
+  oddsSnapshots,
   paperPositions,
   predictionOrders,
   strategies,
@@ -50,11 +51,12 @@ export function createDrizzleStore(db: Db) {
       to: StrategyStatus,
       at: Date,
       payload: Record<string, unknown> = {},
+      set: Partial<Pick<Strategy, "closeReason">> = {},
     ): Promise<Strategy | null> {
       return db.transaction(async (tx) => {
         const [row] = await tx
           .update(strategies)
-          .set({ status: to, updatedAt: at })
+          .set({ ...set, status: to, updatedAt: at })
           .where(and(eq(strategies.id, id), eq(strategies.status, from)))
           .returning();
         if (!row) return null;
@@ -86,6 +88,28 @@ export function createDrizzleStore(db: Db) {
         .select()
         .from(strategies)
         .where(and(eq(strategies.mode, mode), eq(strategies.status, "EXECUTING"))),
+
+    listOpen: (mode: Mode) =>
+      db
+        .select()
+        .from(strategies)
+        .where(and(eq(strategies.mode, mode), eq(strategies.status, "OPEN"))),
+
+    /** Markets the Keeper records odds for each loop: Armed and Open Strategies. */
+    listWatched: (mode: Mode) =>
+      db
+        .select()
+        .from(strategies)
+        .where(and(eq(strategies.mode, mode), inArray(strategies.status, ["ARMED", "OPEN"]))),
+
+    /** One odds snapshot per watched Market per loop. */
+    async insertOddsSnapshots(rows: { marketId: string; probPpm: number }[], at: Date) {
+      if (rows.length === 0) return;
+      await db.insert(oddsSnapshots).values(rows.map((r) => ({ ...r, ts: at })));
+    },
+
+    getOddsSnapshots: (marketId: string) =>
+      db.select().from(oddsSnapshots).where(eq(oddsSnapshots.marketId, marketId)).orderBy(asc(oddsSnapshots.ts)),
 
     countArmed: async (mode: Mode) =>
       (
@@ -278,6 +302,14 @@ export function createDrizzleStore(db: Db) {
 
     getPaperPositions: (strategyId: string) =>
       db.select().from(paperPositions).where(eq(paperPositions.strategyId, strategyId)),
+
+    /** Close the Perp Leg's paper position; the executor has already flattened it. */
+    async closePaperPosition(strategyId: string, at: Date) {
+      await db
+        .update(paperPositions)
+        .set({ status: "closed", closedAt: at })
+        .where(and(eq(paperPositions.strategyId, strategyId), eq(paperPositions.kind, "perp")));
+    },
 
     listActivity: (strategyId: string) =>
       db.select().from(activity).where(eq(activity.strategyId, strategyId)).orderBy(asc(activity.ts), asc(activity.id)),

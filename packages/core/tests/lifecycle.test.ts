@@ -185,6 +185,12 @@ describe("fills", () => {
         });
         return { filledBaseLots: 3n, priceMicroUsd: 150_750_000n, feeMicroUsd: 1_582n, txSignature: null };
       },
+      async close() {
+        throw new Error("not used");
+      },
+      async getPosition() {
+        return null;
+      },
     };
     const h = await createHarness({
       markPriceMicroUsd: MARK,
@@ -214,6 +220,12 @@ describe("fills", () => {
       async openMarket() {
         calls += 1;
         return { filledBaseLots: 0n, priceMicroUsd: 0n, feeMicroUsd: 0n, txSignature: null };
+      },
+      async close() {
+        throw new Error("not used");
+      },
+      async getPosition() {
+        return null;
       },
     };
     const h = await createHarness({
@@ -312,6 +324,12 @@ describe("concurrency", () => {
         calls += 1;
         return { filledBaseLots: 0n, priceMicroUsd: 0n, feeMicroUsd: 0n, txSignature: null };
       },
+      async close() {
+        throw new Error("not used");
+      },
+      async getPosition() {
+        return null;
+      },
     };
     const h = await createHarness({
       markPriceMicroUsd: MARK,
@@ -349,6 +367,12 @@ describe("concurrency", () => {
         calls += 1;
         await inFlight;
         return { filledBaseLots: 10n, priceMicroUsd: MARK, feeMicroUsd: 1n, txSignature: "sig" };
+      },
+      async close() {
+        throw new Error("not used");
+      },
+      async getPosition() {
+        return null;
       },
     };
     const h = await createHarness({

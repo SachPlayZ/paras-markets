@@ -19,6 +19,7 @@ const cases: Case[] = [
   { name: "ETH $9 × 4x at $3000", marginMicroUsd: 9_000_000n, leverage: 4, priceMicroUsd: 3_000_000_000n, baseLotsDecimals: 3, expectedBaseLots: 12n },
   { name: "rounding floors, never rounds up", marginMicroUsd: 1_000_000n, leverage: 5, priceMicroUsd: 3_000_000n, baseLotsDecimals: 2, expectedBaseLots: 166n },
   { name: "sub-cent price", marginMicroUsd: 1_000_000n, leverage: 1, priceMicroUsd: 500_000n, baseLotsDecimals: 2, expectedBaseLots: 200n },
+  { name: "micro-priced $5 × 1x at $0.01 (negative lot decimals)", marginMicroUsd: 5_000_000n, leverage: 1, priceMicroUsd: 10_000n, baseLotsDecimals: -2, expectedBaseLots: 5n },
 ];
 
 describe("sizeBaseLots", () => {

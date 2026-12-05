@@ -206,7 +206,8 @@ describe("YES Leg settlement", () => {
       liveOdds: odds.source,
       env: { PARAS_TRIGGER_CONFIRMATIONS: "1" },
     });
-    const s = await h.paras.armStrategy(armInput());
+    // Auto-close off so the Perp Leg stays OPEN through resolution.
+    const s = await h.paras.armStrategy(armInput({ autoClose: false }));
 
     await h.paras.keeperTick(); // Trigger fires: Perp Leg OPEN
     expect((await h.store.getStrategy(s.id))?.status).toBe("OPEN");

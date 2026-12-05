@@ -25,8 +25,25 @@ export interface MarketSnapshot {
   closeTime: Date | null;
 }
 
+/** One Market inside an Event read: its snapshot plus identity. */
+export interface EventMarketSnapshot extends MarketSnapshot {
+  marketId: string;
+  title: string;
+}
+
+export interface EventSnapshot {
+  eventId: string;
+  title: string | null;
+  category: string | null;
+  subcategory: string | null;
+  tags: readonly string[];
+  markets: readonly EventMarketSnapshot[];
+}
+
 export interface OddsSource {
   getMarketSnapshot(marketId: string): Promise<MarketSnapshot>;
+  /** Optional batch read: live Jupiter fetches one Event per request. */
+  getEvent?(eventId: string): Promise<EventSnapshot>;
 }
 
 /** The odds-source fields a Strategy carries; replay paths start at arm time. */
@@ -45,18 +62,46 @@ export interface MarketInfo {
   baseLotsDecimals: number;
   takerFeePpm: number;
   maxLeverage: number;
+  /**
+   * Phoenix `riskFactors.maintenanceBps`: a fraction of INITIAL margin, not of
+   * notional. Maintenance margin = notional / tier maxLeverage × maintenanceBps / 10_000
+   * (e.g. SOL: 25x, 5000 bps → 2% of notional). See docs/VERIFIED.md.
+   */
+  maintenanceBps: number;
+  volume24hMicroUsd: bigint;
 }
 
 export interface MarketCatalog {
   /** null if the symbol is unknown or inactive. */
   getMarket(symbol: string): Promise<MarketInfo | null>;
+  /** Every active market, for Related Symbols suggestions. */
+  listMarkets(): Promise<MarketInfo[]>;
 }
+
+/** One structured line per external call, with latency and outcome. */
+export interface ExternalCallLog {
+  call: string;
+  outcome: "ok" | "error";
+  latencyMs: number;
+  status?: number;
+  error?: string;
+  detail?: Record<string, unknown>;
+}
+
+export type ExternalCallLogger = (entry: ExternalCallLog) => void;
 
 export interface PerpFill {
   filledBaseLots: bigint;
   priceMicroUsd: bigint;
   feeMicroUsd: bigint;
   txSignature: string | null;
+}
+
+/** An open Perp Leg as the executor sees it: side, size, and average entry. */
+export interface PerpPosition {
+  side: Side;
+  sizeBaseLots: bigint;
+  entryPriceMicroUsd: bigint;
 }
 
 /**
@@ -73,6 +118,10 @@ export interface PerpExecutor {
     baseLots: bigint;
     slippageBps: number;
   }): Promise<PerpFill>;
+  /** Reduce-only close of the whole Perp Leg. */
+  close(p: { strategyId: string; symbol: string; slippageBps?: number }): Promise<PerpFill>;
+  /** null when no Perp Leg is open (e.g. the venue already liquidated it). */
+  getPosition(p: { strategyId: string; symbol: string }): Promise<PerpPosition | null>;
 }
 
 /** One YES Leg fill. Shares are micro-shares (1 share = 1_000_000). */
@@ -97,7 +146,7 @@ export interface PredictionExecutor {
   }): Promise<PredictionFill>;
 }
 
-export type AlertType = "PERP_OPENED" | "FAILED" | "EXPIRED";
+export type AlertType = "PERP_OPENED" | "FAILED" | "EXPIRED" | "AUTO_CLOSED" | "LIQUIDATED";
 
 export interface Alert {
   type: AlertType;
@@ -129,6 +178,8 @@ export interface Ports {
   triggerConfirmations: number;
   store: Store;
   clock: Clock;
+  /** Live Jupiter reads, also used for Event metadata in Replay mode. */
+  liveOdds: OddsSource;
   /** Odds for one Strategy: live Jupiter or its Replay path. */
   oddsFor(target: OddsTarget): OddsSource;
   price: PerpPriceSource;
