@@ -18,6 +18,7 @@ export type {
   OddsSource,
   PerpExecutor,
   PerpFill,
+  PerpPosition,
   PerpPriceSource,
   Ports,
   ProbabilityPpm,

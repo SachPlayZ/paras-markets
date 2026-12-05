@@ -96,6 +96,13 @@ export interface PerpFill {
   txSignature: string | null;
 }
 
+/** An open Perp Leg as the executor sees it: side, size, and average entry. */
+export interface PerpPosition {
+  side: Side;
+  sizeBaseLots: bigint;
+  entryPriceMicroUsd: bigint;
+}
+
 /**
  * Contract: throwing (or returning 0 lots) means the order was definitely NOT
  * placed; the keeper treats it as a failed attempt and may retry. An executor
@@ -110,9 +117,13 @@ export interface PerpExecutor {
     baseLots: bigint;
     slippageBps: number;
   }): Promise<PerpFill>;
+  /** Reduce-only close of the whole Perp Leg. */
+  close(p: { strategyId: string; symbol: string; slippageBps?: number }): Promise<PerpFill>;
+  /** null when no Perp Leg is open (e.g. the venue already liquidated it). */
+  getPosition(p: { strategyId: string; symbol: string }): Promise<PerpPosition | null>;
 }
 
-export type AlertType = "PERP_OPENED" | "FAILED" | "EXPIRED";
+export type AlertType = "PERP_OPENED" | "FAILED" | "EXPIRED" | "AUTO_CLOSED" | "LIQUIDATED";
 
 export interface Alert {
   type: AlertType;
