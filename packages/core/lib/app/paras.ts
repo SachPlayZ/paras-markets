@@ -16,7 +16,7 @@ export interface ArmStrategyInput {
   side: Side;
   marginMicroUsd: bigint;
   leverage: number;
-  /** Defaults to 100 bps. */
+  /** Defaults to DEFAULT_SLIPPAGE_BPS. */
   slippageBps?: number;
   autoClose?: boolean;
   oddsSource: OddsSourceKind;

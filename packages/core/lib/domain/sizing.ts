@@ -1,5 +1,10 @@
 const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
 
+function assertSizable(p: { leverage: number; priceMicroUsd: bigint }) {
+  if (p.priceMicroUsd <= 0n) throw new RangeError("price must be positive");
+  if (p.leverage < 1) throw new RangeError("leverage must be at least 1");
+}
+
 /** baseLots = floor(margin × leverage / price × 10^lotDecimals), in integer math. */
 export function sizeBaseLots(p: {
   marginMicroUsd: bigint;
@@ -7,8 +12,7 @@ export function sizeBaseLots(p: {
   priceMicroUsd: bigint;
   baseLotsDecimals: number;
 }): bigint {
-  if (p.priceMicroUsd <= 0n) throw new RangeError("price must be positive");
-  if (p.leverage < 1) throw new RangeError("leverage must be at least 1");
+  assertSizable(p);
   return (p.marginMicroUsd * BigInt(p.leverage) * 10n ** BigInt(p.baseLotsDecimals)) / p.priceMicroUsd;
 }
 
@@ -21,7 +25,6 @@ export function minimumMarginForOneLot(p: {
   priceMicroUsd: bigint;
   baseLotsDecimals: number;
 }): bigint {
-  if (p.priceMicroUsd <= 0n) throw new RangeError("price must be positive");
-  if (p.leverage < 1) throw new RangeError("leverage must be at least 1");
+  assertSizable(p);
   return ceilDiv(p.priceMicroUsd, BigInt(p.leverage) * 10n ** BigInt(p.baseLotsDecimals));
 }

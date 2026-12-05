@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "../src";
+import { loadConfig } from "../index";
 
 describe("config", () => {
   it("defaults to paper mode with brief defaults", () => {

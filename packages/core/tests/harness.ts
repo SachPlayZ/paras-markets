@@ -14,7 +14,7 @@ import {
   type MarketCatalog,
   type MarketInfo,
   type PerpPriceSource,
-} from "../src";
+} from "../index";
 
 export const FED_EVENT = "POLY-770450";
 export const FED_25BPS_CUT = "POLY-3215006";

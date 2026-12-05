@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ArmStrategyInput, MarketInfo } from "../src";
+import type { ArmStrategyInput, MarketInfo } from "../index";
 import { createHarness, FED_25BPS_CUT, FED_EVENT, marketCatalog, SOL } from "./harness";
 
 const BTC: MarketInfo = { symbol: "BTC", baseLotsDecimals: 4, takerFeePpm: 500, maxLeverage: 40 };
