@@ -179,7 +179,7 @@ describe("Auto-close on resolution", () => {
   });
 
   it("two concurrent ticks Auto-close exactly once", async () => {
-    const odds = gatedOdds({ probPpm: 800_000, result: null, closeTime: CLOSE });
+    const odds = gatedOdds({ probPpm: 800_000, result: null, closeTime: CLOSE, buyYesPriceMicroUsd: null, sellYesPriceMicroUsd: null });
     const h = await createHarness({
       markPriceMicroUsd: MARK,
       liveOdds: odds.source,

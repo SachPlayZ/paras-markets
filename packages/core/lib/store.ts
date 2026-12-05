@@ -4,6 +4,7 @@ import {
   executions,
   oddsSnapshots,
   paperPositions,
+  predictionOrders,
   strategies,
   users,
   type Db,
@@ -196,6 +197,115 @@ export function createDrizzleStore(db: Db) {
 
     getExecution: async (strategyId: string) =>
       (await db.select().from(executions).where(eq(executions.strategyId, strategyId)))[0] ?? null,
+
+    /** Record a YES Leg fill: its order and its paper position, atomically. */
+    /** Order, YES position and YES_OPENED activity in one transaction. */
+    async recordYesFill(input: {
+      strategyId: string;
+      wallet: string;
+      mode: Mode;
+      payload: Record<string, unknown>;
+      shares: bigint;
+      avgPriceMicroUsd: bigint;
+      jupiterOrderId: string | null;
+      txSignature: string | null;
+      at: Date;
+    }) {
+      return db.transaction(async (tx) => {
+        const [order] = await tx
+          .insert(predictionOrders)
+          .values({
+            strategyId: input.strategyId,
+            mode: input.mode,
+            jupiterOrderId: input.jupiterOrderId,
+            txSignature: input.txSignature,
+            shares: input.shares,
+            avgPriceMicroUsd: input.avgPriceMicroUsd,
+            status: "filled",
+            createdAt: input.at,
+          })
+          .returning();
+        await tx.insert(paperPositions).values({
+          strategyId: input.strategyId,
+          mode: input.mode,
+          kind: "yes",
+          side: "long",
+          size: input.shares,
+          entryPriceMicroUsd: input.avgPriceMicroUsd,
+          status: "open",
+          openedAt: input.at,
+        });
+        await tx.insert(activity).values({
+          strategyId: input.strategyId,
+          wallet: input.wallet,
+          mode: input.mode,
+          type: "YES_OPENED",
+          payload: input.payload,
+          ts: input.at,
+        });
+        return order!;
+      });
+    },
+
+    getPredictionOrders: (strategyId: string) =>
+      db.select().from(predictionOrders).where(eq(predictionOrders.strategyId, strategyId)),
+
+    /**
+     * Every open YES Leg in this Mode, whatever the Perp Leg's status. Returns
+     * the Strategy too so the keeper can resolve its Market.
+     */
+    listOpenYesPositions: (mode: Mode) =>
+      db
+        .select({ strategy: strategies, position: paperPositions })
+        .from(paperPositions)
+        .innerJoin(strategies, eq(paperPositions.strategyId, strategies.id))
+        .where(
+          and(
+            eq(paperPositions.mode, mode),
+            eq(paperPositions.kind, "yes"),
+            eq(paperPositions.status, "open"),
+          ),
+        ),
+
+    /**
+     * Settle one YES Leg. The conditional update on `status = 'open'` is the
+     * claim: concurrent keeper ticks race on it and exactly one writes.
+     */
+    async settleYesPosition(input: {
+      strategyId: string;
+      wallet: string;
+      mode: Mode;
+      payload: Record<string, unknown>;
+      at: Date;
+    }): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const [position] = await tx
+          .update(paperPositions)
+          .set({ status: "closed", closedAt: input.at })
+          .where(
+            and(
+              eq(paperPositions.strategyId, input.strategyId),
+              eq(paperPositions.kind, "yes"),
+              eq(paperPositions.status, "open"),
+            ),
+          )
+          .returning();
+        if (!position) return false;
+        await tx
+          .update(predictionOrders)
+          .set({ status: "settled" })
+          .where(and(eq(predictionOrders.strategyId, input.strategyId), eq(predictionOrders.status, "filled")));
+        await tx.insert(activity).values({
+          strategyId: input.strategyId,
+          wallet: input.wallet,
+          mode: input.mode,
+          type: "YES_SETTLED",
+          payload: input.payload,
+          ts: input.at,
+        });
+        return true;
+      });
+    },
 
     async insertPaperPosition(p: NewPaperPosition) {
       await db.insert(paperPositions).values(p);

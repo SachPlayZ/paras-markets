@@ -66,11 +66,18 @@ function closeTimeFromUnix(seconds: number | null | undefined): Date | null {
   return typeof seconds === "number" ? new Date(seconds * 1000) : null;
 }
 
+/** A YES price usable for a fill or mark: positive micro-USD, else null. */
+function yesPrice(p: number | null | undefined): bigint | null {
+  return typeof p === "number" && p > 0 ? BigInt(p) : null;
+}
+
 export function toMarketSnapshot(market: JupiterMarket): MarketSnapshot {
   return {
     probPpm: probabilityPpmFromPricing(market.pricing),
     result: normalizeResult(market.result),
     closeTime: closeTimeFromUnix(market.closeTime),
+    buyYesPriceMicroUsd: yesPrice(market.pricing?.buyYesPriceUsd),
+    sellYesPriceMicroUsd: yesPrice(market.pricing?.sellYesPriceUsd),
   };
 }
 
@@ -81,13 +88,7 @@ export function toEventSnapshot(event: JupiterEvent): EventSnapshot {
     category: event.category ?? null,
     subcategory: event.subcategory ?? null,
     tags: event.tags ?? [],
-    markets: (event.markets ?? []).map((m) => ({
-      marketId: m.marketId,
-      title: m.title,
-      probPpm: probabilityPpmFromPricing(m.pricing),
-      result: normalizeResult(m.result),
-      closeTime: closeTimeFromUnix(m.closeTime),
-    })),
+    markets: (event.markets ?? []).map((m) => ({ marketId: m.marketId, title: m.title, ...toMarketSnapshot(m) })),
   };
 }
 

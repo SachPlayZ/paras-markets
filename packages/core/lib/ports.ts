@@ -11,23 +11,24 @@ export interface Clock {
   now(): Date;
 }
 
-/** One observation of a Market: Probability, final result, and close time. */
+/** One observation of a Market: Probability, YES prices, final result, and close time. */
 export interface MarketSnapshot {
   /** null when no usable price exists; a null never fires a Probability Trigger. */
   probPpm: ProbabilityPpm | null;
+  /** YES buy price in micro-USD; null when the source has no usable price. */
+  buyYesPriceMicroUsd: bigint | null;
+  /** YES sell price in micro-USD; marks the YES Leg, null when unknown. */
+  sellYesPriceMicroUsd: bigint | null;
   /** null while the Market is unresolved. */
   result: MarketResult | null;
   /** null when the source has no close time. */
   closeTime: Date | null;
 }
 
-export interface EventMarketSnapshot {
+/** One Market inside an Event read: its snapshot plus identity. */
+export interface EventMarketSnapshot extends MarketSnapshot {
   marketId: string;
   title: string;
-  /** null when no usable price exists; a null never fires a Trigger. */
-  probPpm: ProbabilityPpm | null;
-  result: MarketResult | null;
-  closeTime: Date | null;
 }
 
 export interface EventSnapshot {
@@ -123,6 +124,28 @@ export interface PerpExecutor {
   getPosition(p: { strategyId: string; symbol: string }): Promise<PerpPosition | null>;
 }
 
+/** One YES Leg fill. Shares are micro-shares (1 share = 1_000_000). */
+export interface PredictionFill {
+  shares: bigint;
+  /** Price paid per share, micro-USD. */
+  avgPriceMicroUsd: bigint;
+  /** Price the YES Leg is marked at, micro-USD (the YES sell price). */
+  markPriceMicroUsd: bigint;
+  jupiterOrderId: string | null;
+  txSignature: string | null;
+}
+
+export interface PredictionExecutor {
+  /** Buy the Strategy's YES Leg. Throwing means no YES position was opened. */
+  buyYes(p: {
+    strategyId: string;
+    marketId: string;
+    usdMicroUsd: bigint;
+    buyYesPriceMicroUsd: bigint;
+    sellYesPriceMicroUsd: bigint | null;
+  }): Promise<PredictionFill>;
+}
+
 export type AlertType = "PERP_OPENED" | "FAILED" | "EXPIRED" | "AUTO_CLOSED" | "LIQUIDATED";
 
 export interface Alert {
@@ -162,5 +185,6 @@ export interface Ports {
   price: PerpPriceSource;
   catalog: MarketCatalog;
   perp: PerpExecutor;
+  prediction: PredictionExecutor;
   notifier: Notifier;
 }

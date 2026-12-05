@@ -18,6 +18,7 @@ import {
   type OddsSource,
   type PerpExecutor,
   type PerpPriceSource,
+  type PredictionExecutor,
 } from "../index";
 
 export const FED_EVENT = "POLY-770450";
@@ -65,6 +66,7 @@ export interface HarnessOptions {
   env?: Record<string, string>;
   liveOdds?: OddsSource;
   perp?: PerpExecutor;
+  prediction?: PredictionExecutor;
   price?: PerpPriceSource;
   catalog?: MarketCatalog;
 }
@@ -91,6 +93,7 @@ export async function createHarness(opts: HarnessOptions = {}) {
     notifier: { notify: async (a) => void alerts.push(a) },
     liveOdds: opts.liveOdds ?? scriptedOdds().source,
     perp: opts.perp,
+    prediction: opts.prediction,
     loadReplay: fixtureReplay,
   });
   return {
@@ -108,7 +111,14 @@ export async function createHarness(opts: HarnessOptions = {}) {
 
 /** Scripted live odds: every Strategy sees the current snapshot. */
 export function scriptedOdds(initial: Partial<MarketSnapshot> = {}) {
-  let snapshot: MarketSnapshot = { probPpm: null, result: null, closeTime: null, ...initial };
+  let snapshot: MarketSnapshot = {
+    probPpm: null,
+    buyYesPriceMicroUsd: null,
+    sellYesPriceMicroUsd: null,
+    result: null,
+    closeTime: null,
+    ...initial,
+  };
   return {
     source: { getMarketSnapshot: async () => snapshot } satisfies OddsSource,
     set(next: Partial<MarketSnapshot>) {

@@ -4,6 +4,7 @@ import { DomainError } from "../domain/errors";
 import { DEFAULT_SLIPPAGE_BPS, MAX_SLIPPAGE_BPS, maxAllowedLeverage } from "../domain/risk";
 import { minimumMarginForOneLot, sizeBaseLots } from "../domain/sizing";
 import { isResolvedTrigger, nextConfirmations, triggerHolds } from "../domain/trigger";
+import { YES_SETTLEMENT_PRICE_MICRO_USD, yesPositionValueMicroUsd, yesSettlementMicroUsd } from "../domain/yes";
 import { liquidationCheck, positionPnlMicroUsd, type LiquidationCheck } from "../domain/liquidation";
 import { suggestRelatedSymbols } from "../domain/related-symbols";
 
@@ -21,6 +22,8 @@ export interface ArmStrategyInput {
   /** Defaults to DEFAULT_SLIPPAGE_BPS. */
   slippageBps?: number;
   autoClose?: boolean;
+  /** Optional YES Leg size in micro-USD; bought at arm time. */
+  yesMicroUsd?: bigint;
   oddsSource: OddsSourceKind;
   replayFile?: string;
   /** Defaults to the Market's closeTime observed at arm. */
@@ -71,6 +74,11 @@ export function createParas(ports: Ports) {
         `Slippage must be an integer between 0 and ${MAX_SLIPPAGE_BPS} bps`,
         { slippageBps, maxSlippageBps: MAX_SLIPPAGE_BPS },
       );
+
+    if (input.yesMicroUsd !== undefined && input.yesMicroUsd <= 0n)
+      throw new DomainError("INVALID_YES_AMOUNT", "YES Leg amount must be positive", {
+        yesMicroUsd: input.yesMicroUsd.toString(),
+      });
 
     const price = await ports.price.getMarkPrice(input.symbol);
     if (price <= 0n)
@@ -131,11 +139,12 @@ export function createParas(ports: Ports) {
     const expiresAt = snapshot.closeTime ?? input.expiresAt;
     if (!expiresAt) throw new Error(`Market ${input.marketId} has no close time and no expiresAt was given`);
 
-    return store.insertArmedStrategy(
+    const armed = await store.insertArmedStrategy(
       {
         ...input,
         expiresAt,
         thesis: input.thesis ?? null,
+        yesMicroUsd: input.yesMicroUsd ?? null,
         replayFile: input.replayFile ?? null,
         // Auto-close is forced off for RESOLVED_* Triggers: the result already fired them.
         autoClose: isResolvedTrigger(input.triggerType) ? false : (input.autoClose ?? true),
@@ -147,6 +156,55 @@ export function createParas(ports: Ports) {
       },
       at,
     );
+
+    // The YES Leg is bought at arm time; a failure is logged and never blocks arming (Q26).
+    await buyYesLeg(armed, snapshot);
+    return armed;
+  }
+
+  /** Buy the optional YES Leg; failures become activity, never a rejected arm. */
+  async function buyYesLeg(s: Strategy, market: MarketSnapshot): Promise<void> {
+    if (s.yesMicroUsd === null) return;
+    const at = clock.now();
+    try {
+      if (market.buyYesPriceMicroUsd === null)
+        throw new Error(`NO_YES_BUY_PRICE: Market ${s.marketId} has no usable YES buy price`);
+      const fill = await ports.prediction.buyYes({
+        strategyId: s.id,
+        marketId: s.marketId,
+        usdMicroUsd: s.yesMicroUsd,
+        buyYesPriceMicroUsd: market.buyYesPriceMicroUsd,
+        sellYesPriceMicroUsd: market.sellYesPriceMicroUsd,
+      });
+      await store.recordYesFill({
+        strategyId: s.id,
+        wallet: s.wallet,
+        mode: s.mode,
+        shares: fill.shares,
+        avgPriceMicroUsd: fill.avgPriceMicroUsd,
+        jupiterOrderId: fill.jupiterOrderId,
+        txSignature: fill.txSignature,
+        payload: {
+          usdMicroUsd: s.yesMicroUsd.toString(),
+          shares: fill.shares.toString(),
+          avgPriceMicroUsd: fill.avgPriceMicroUsd.toString(),
+          markPriceMicroUsd: fill.markPriceMicroUsd.toString(),
+          markValueMicroUsd: yesPositionValueMicroUsd(fill.shares, fill.markPriceMicroUsd).toString(),
+          jupiterOrderId: fill.jupiterOrderId,
+          txSignature: fill.txSignature,
+        },
+        at,
+      });
+    } catch (err) {
+      await store.recordActivity({
+        strategyId: s.id,
+        wallet: s.wallet,
+        mode: s.mode,
+        type: "YES_LEG_FAILED",
+        payload: { error: errorMessage(err), usdMicroUsd: s.yesMicroUsd.toString() },
+        at,
+      });
+    }
   }
 
   /** Cancel an ARMED Strategy. Scoped to the owning wallet. */
@@ -445,7 +503,7 @@ export function createParas(ports: Ports) {
           const byMarket = new Map(event.markets.map((m) => [m.marketId, m]));
           for (const s of group) {
             const m = byMarket.get(s.marketId);
-            if (m) record(s, { probPpm: m.probPpm, result: m.result, closeTime: m.closeTime });
+            if (m) record(s, m);
             else errors.push({ strategyId: s.id, error: `Market ${s.marketId} not found in Event ${eventId}` });
           }
         } catch (err) {
@@ -502,17 +560,60 @@ export function createParas(ports: Ports) {
     return holds && seen >= ports.triggerConfirmations && (await openPerpLeg(s, market));
   }
 
+  /**
+   * Settle every open paper YES Leg whose Market has a result. Runs for any
+   * Strategy status (OPEN, EXPIRED, CANCELLED, …), independent of the Perp Leg.
+   * The position CAS in the Store makes concurrent ticks settle exactly once.
+   */
+  async function settleYesLegs(
+    yesLegs: Awaited<ReturnType<typeof store.listOpenYesPositions>>,
+    snapshots: Map<string, MarketSnapshot>,
+    now: Date,
+  ): Promise<TickResult["errors"]> {
+    const errors: TickResult["errors"] = [];
+    for (const { strategy, position } of yesLegs) {
+      const market = snapshots.get(strategy.id);
+      if (!market || market.result === null) continue;
+      try {
+        const payoutMicroUsd = yesSettlementMicroUsd(position.size, market.result);
+        await store.settleYesPosition({
+          strategyId: strategy.id,
+          wallet: strategy.wallet,
+          mode: strategy.mode,
+          at: now,
+          payload: {
+            result: market.result,
+            shares: position.size.toString(),
+            settlementPriceMicroUsd: (market.result === "yes" ? YES_SETTLEMENT_PRICE_MICRO_USD : 0n).toString(),
+            payoutMicroUsd: payoutMicroUsd.toString(),
+          },
+        });
+      } catch (err) {
+        errors.push({ strategyId: strategy.id, error: errorMessage(err) });
+      }
+    }
+    return errors;
+  }
+
   /** One keeper loop run for the configured Mode. */
   async function keeperTick(): Promise<TickResult> {
     // Kill switch: no reads, no Trigger evaluation, no Perp Leg executions (open or close).
     if (!ports.keeperEnabled) return { armedCount: await store.countArmed(mode), fired: [], errors: [] };
 
     const watched = await store.listWatched(mode);
-    const { snapshots, errors } = await readWatchedSnapshots(watched);
+    // Open YES Legs ride the same one-read-per-Event pass, even once their Perp Leg is closed.
+    // Only paper YES Legs auto-settle; live ones are claimed by the user (BRIEF).
+    const yesLegs = mode === "paper" ? await store.listOpenYesPositions(mode) : [];
+    const watchedIds = new Set(watched.map((s) => s.id));
+    const reads = [...watched, ...yesLegs.map((l) => l.strategy).filter((s) => !watchedIds.has(s.id))];
+    const { snapshots, errors } = await readWatchedSnapshots(reads);
     const fired: string[] = [];
     const now = clock.now();
     // Snapshot OPEN Perp Legs before firing so a Leg opened this tick is refreshed next tick.
     const opens = await store.listOpen(mode);
+
+    // YES Legs settle on Market resolution regardless of the Perp Leg's status.
+    errors.push(...(await settleYesLegs(yesLegs, snapshots, now)));
 
     // One Strategy's failure (e.g. an odds fetch) must not block the others.
     for (const s of watched) {

@@ -21,6 +21,8 @@ export type {
   PerpPosition,
   PerpPriceSource,
   Ports,
+  PredictionExecutor,
+  PredictionFill,
   ProbabilityPpm,
   RiskCaps,
 } from "./lib/ports";

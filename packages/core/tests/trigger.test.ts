@@ -5,6 +5,8 @@ import type { TriggerType } from "@paras/db";
 
 const market = (overrides: Partial<MarketSnapshot> = {}): MarketSnapshot => ({
   probPpm: null,
+  buyYesPriceMicroUsd: null,
+  sellYesPriceMicroUsd: null,
   result: null,
   closeTime: null,
   ...overrides,

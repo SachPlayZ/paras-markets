@@ -31,6 +31,7 @@ export const STRATEGY_STATUSES = [
 ] as const;
 export const CLOSE_REASONS = ["USER", "RESOLVED"] as const;
 export const ODDS_SOURCES = ["live", "replay"] as const;
+export const PREDICTION_ORDER_STATUSES = ["filled", "settled"] as const;
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const microUsd = (name: string) => bigint(name, { mode: "bigint" });
@@ -92,6 +93,25 @@ export const executions = pgTable("executions", {
   executedAt: ts("executed_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
+
+export const predictionOrders = pgTable(
+  "prediction_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    strategyId: uuid("strategy_id")
+      .notNull()
+      .references(() => strategies.id),
+    mode: text("mode", { enum: MODES }).notNull(),
+    jupiterOrderId: text("jupiter_order_id"),
+    txSignature: text("tx_signature"),
+    /** YES shares in micro-units (1 share = 1_000_000). */
+    shares: bigint("shares", { mode: "bigint" }).notNull(),
+    avgPriceMicroUsd: microUsd("avg_price_micro_usd").notNull(),
+    status: text("status", { enum: PREDICTION_ORDER_STATUSES }).notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("prediction_orders_strategy_idx").on(t.strategyId)],
+);
 
 export const paperPositions = pgTable(
   "paper_positions",

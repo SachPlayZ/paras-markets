@@ -8,6 +8,13 @@
       "when": 1796444379321,
       "tag": "0000_panoramic_omega_sentinel",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796445830240,
+      "tag": "0001_purple_longshot",
+      "breakpoints": true
     }
   ]
 }
