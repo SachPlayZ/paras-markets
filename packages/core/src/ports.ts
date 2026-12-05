@@ -1,16 +1,35 @@
-import type { Mode, OddsSourceKind, Side, Strategy } from "@paras/db";
+import type { Mode, OddsSourceKind, Side } from "@paras/db";
 import type { Store } from "./store";
 
 /** Probability of YES as integer parts-per-million (0..1_000_000). */
 export type ProbabilityPpm = number;
 
+/** Final outcome of a Market: yes or no. */
+export type MarketResult = "yes" | "no";
+
 export interface Clock {
   now(): Date;
 }
 
+/** One observation of a Market: Probability, final result, and close time. */
+export interface MarketSnapshot {
+  /** null when no usable price exists; a null never fires a Probability Trigger. */
+  probPpm: ProbabilityPpm | null;
+  /** null while the Market is unresolved. */
+  result: MarketResult | null;
+  /** null when the source has no close time. */
+  closeTime: Date | null;
+}
+
 export interface OddsSource {
-  /** null when no usable price exists; a null never fires a Trigger. */
-  getMarketProbability(marketId: string): Promise<ProbabilityPpm | null>;
+  getMarketSnapshot(marketId: string): Promise<MarketSnapshot>;
+}
+
+/** The odds-source fields a Strategy carries; replay paths start at arm time. */
+export interface OddsTarget {
+  oddsSource: OddsSourceKind;
+  replayFile: string | null;
+  armedAt: Date | null;
 }
 
 export interface PerpPriceSource {
@@ -68,7 +87,7 @@ export interface Ports {
   store: Store;
   clock: Clock;
   /** Odds for one Strategy: live Jupiter or its Replay path. */
-  oddsFor(strategy: Strategy): OddsSource;
+  oddsFor(target: OddsTarget): OddsSource;
   price: PerpPriceSource;
   catalog: MarketCatalog;
   perp: PerpExecutor;

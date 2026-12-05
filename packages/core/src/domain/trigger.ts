@@ -1,16 +1,26 @@
 import type { TriggerType } from "@paras/db";
-import type { ProbabilityPpm } from "../ports";
+import type { MarketSnapshot } from "../ports";
 
-/** Level semantics: does the Trigger condition hold for this observation? */
-export function triggerHolds(type: TriggerType, thresholdPpm: number, prob: ProbabilityPpm | null): boolean {
-  if (prob === null) return false;
+/** RESOLVED_* Triggers wait for the Market result instead of a Probability. */
+export function isResolvedTrigger(type: TriggerType): boolean {
+  return type === "RESOLVED_YES" || type === "RESOLVED_NO";
+}
+
+/**
+ * Level semantics: does the Trigger condition hold for this observation?
+ * A null Probability never fires a Probability Trigger; a null result never
+ * fires a RESOLVED_* Trigger.
+ */
+export function triggerHolds(type: TriggerType, thresholdPpm: number, market: MarketSnapshot): boolean {
   switch (type) {
     case "PROB_ABOVE":
-      return prob >= thresholdPpm;
+      return market.probPpm !== null && market.probPpm >= thresholdPpm;
     case "PROB_BELOW":
-      return prob <= thresholdPpm;
-    default:
-      return false; // RESOLVED_* — #5
+      return market.probPpm !== null && market.probPpm <= thresholdPpm;
+    case "RESOLVED_YES":
+      return market.result === "yes";
+    case "RESOLVED_NO":
+      return market.result === "no";
   }
 }
 

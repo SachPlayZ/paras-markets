@@ -13,6 +13,9 @@ import {
   type Clock,
   type MarketCatalog,
   type MarketInfo,
+  type MarketSnapshot,
+  type OddsSource,
+  type PerpExecutor,
   type PerpPriceSource,
 } from "../src";
 
@@ -41,7 +44,12 @@ export async function createTestDb(): Promise<Db> {
   return db;
 }
 
-export async function createHarness(opts: { markPriceMicroUsd: bigint; env?: Record<string, string> }) {
+export async function createHarness(opts: {
+  markPriceMicroUsd: bigint;
+  env?: Record<string, string>;
+  liveOdds?: OddsSource;
+  perp?: PerpExecutor;
+}) {
   const db = await createTestDb();
   const store = createDrizzleStore(db);
   const clock = new FakeClock(new Date("2026-12-08T12:00:00Z"));
@@ -55,7 +63,33 @@ export async function createHarness(opts: { markPriceMicroUsd: bigint; env?: Rec
     price,
     catalog,
     notifier: { notify: async (a) => void alerts.push(a) },
+    liveOdds: opts.liveOdds,
+    perp: opts.perp,
     loadReplay: fixtureReplay,
   });
-  return { db, store, clock, alerts, config, paras: createParas(ports) };
+  return {
+    db,
+    store,
+    clock,
+    alerts,
+    config,
+    ports,
+    paras: createParas(ports),
+    /** A second application instance over the same Store/ports (concurrency tests). */
+    makeParas: () => createParas(ports),
+  };
+}
+
+/** Scripted live odds: every Strategy sees the current snapshot. */
+export function scriptedOdds(initial: Partial<MarketSnapshot> = {}) {
+  let snapshot: MarketSnapshot = { probPpm: null, result: null, closeTime: null, ...initial };
+  return {
+    source: { getMarketSnapshot: async () => snapshot } satisfies OddsSource,
+    set(next: Partial<MarketSnapshot>) {
+      snapshot = { ...snapshot, ...next };
+    },
+    get current() {
+      return snapshot;
+    },
+  };
 }
