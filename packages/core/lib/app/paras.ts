@@ -28,6 +28,8 @@ export interface ArmStrategyInput {
 export interface TickResult {
   armedCount: number;
   fired: string[];
+  /** Per-Strategy failures this tick (the rest of the tick still ran). */
+  errors: { strategyId: string; error: string }[];
 }
 
 /** A zero fill is a failed attempt; three failed attempts fail the Strategy. */
@@ -157,20 +159,25 @@ export function createParas(ports: Ports) {
     return err instanceof Error ? err.message : String(err);
   }
 
+  /** EXECUTING → FAILED; alerts only if this caller made the transition. */
+  async function failStrategy(s: Strategy, error: string | null, attempts: number, at: Date) {
+    const payload = { error, attempts };
+    if (await store.transition(s.id, "EXECUTING", "FAILED", at, payload))
+      await ports.notifier.notify({ type: "FAILED", wallet: s.wallet, mode: s.mode, strategyId: s.id, payload });
+  }
+
+  /** ARMED → EXPIRED; alerts only if this caller made the transition. */
+  async function expireStrategy(s: Strategy, at: Date, payload: Record<string, unknown>) {
+    if (await store.transition(s.id, "ARMED", "EXPIRED", at, payload))
+      await ports.notifier.notify({ type: "EXPIRED", wallet: s.wallet, mode: s.mode, strategyId: s.id, payload });
+  }
+
   /** Record a failed attempt; retry on the next eligible tick or FAIL after 3. */
   async function recordAttemptFailure(s: Strategy, attempt: number, error: string): Promise<AttemptOutcome> {
     const at = clock.now();
     await store.recordExecutionFailure(s.id, error, at);
     if (attempt >= MAX_EXECUTION_ATTEMPTS) {
-      const failed = await store.transition(s.id, "EXECUTING", "FAILED", at, { error, attempts: attempt });
-      if (failed)
-        await ports.notifier.notify({
-          type: "FAILED",
-          wallet: s.wallet,
-          mode: s.mode,
-          strategyId: s.id,
-          payload: { error, attempts: attempt },
-        });
+      await failStrategy(s, error, attempt, at);
       return "FAILED";
     }
     await store.recordActivity({
@@ -210,8 +217,8 @@ export function createParas(ports: Ports) {
       txSignature: fill.txSignature,
       ...(partial ? { note: "PARTIAL_FILL", requestedBaseLots: s.baseLots.toString() } : {}),
     };
-    await store.transition(s.id, "EXECUTING", "OPEN", at, payload);
-    await ports.notifier.notify({ type: "PERP_OPENED", wallet: s.wallet, mode: s.mode, strategyId: s.id, payload });
+    if (await store.transition(s.id, "EXECUTING", "OPEN", at, payload))
+      await ports.notifier.notify({ type: "PERP_OPENED", wallet: s.wallet, mode: s.mode, strategyId: s.id, payload });
     return "OPEN";
   }
 
@@ -220,7 +227,7 @@ export function createParas(ports: Ports) {
     const at = clock.now();
     const claimed = await store.transition(s.id, "ARMED", "EXECUTING", at, { probPpm: market.probPpm, result: market.result });
     if (!claimed) return false;
-    await store.startExecution(s.id, s.mode, at);
+    await store.startExecution(s.id, s.mode);
     await runAttempt(s, 1);
     return true;
   }
@@ -234,73 +241,65 @@ export function createParas(ports: Ports) {
     for (const s of await store.listExecuting(mode)) {
       const exec = await store.getExecution(s.id);
       if (!exec) continue;
-      // Filled but not yet transitioned (e.g. crash): never trade twice.
-      if (exec.filledBaseLots !== null) continue;
+      // Attempt still in flight (possibly in another tick), or filled but not yet
+      // transitioned (e.g. crash): never trade twice.
+      if (exec.executedAt === null || exec.filledBaseLots !== null) continue;
       if (exec.attempts >= MAX_EXECUTION_ATTEMPTS) {
-        // Crash recovery only: an in-flight final attempt is still within its
-        // backoff window, so a concurrent tick must not fail it out from under it.
-        if (exec.executedAt && now.getTime() < exec.executedAt.getTime() + RETRY_BACKOFF_MS) continue;
-        const failed = await store.transition(s.id, "EXECUTING", "FAILED", now, {
-          error: exec.lastError,
-          attempts: exec.attempts,
-        });
-        if (failed)
-          await ports.notifier.notify({
-            type: "FAILED",
-            wallet: s.wallet,
-            mode: s.mode,
-            strategyId: s.id,
-            payload: { error: exec.lastError, attempts: exec.attempts },
-          });
+        // Crash recovery: the final failure was recorded but FAILED was not.
+        await failStrategy(s, exec.lastError, exec.attempts, now);
         continue;
       }
-      if (exec.executedAt && now.getTime() < exec.executedAt.getTime() + RETRY_BACKOFF_MS) continue;
-      const claimed = await store.claimExecutionRetry(s.id, exec.attempts, now);
+      if (now.getTime() < exec.executedAt.getTime() + RETRY_BACKOFF_MS) continue;
+      const claimed = await store.claimExecutionRetry(s.id, exec.attempts);
       if (!claimed) continue;
       await runAttempt(s, claimed.attempts);
     }
   }
 
+  /** Expire, confirm, or fire one ARMED Strategy. Returns true if this call fired it. */
+  async function evaluateArmed(s: Strategy, now: Date): Promise<boolean> {
+    const market = await ports.oddsFor(s).getMarketSnapshot(s.marketId);
+    const closed = now.getTime() >= s.expiresAt.getTime();
+
+    if (closed && isResolvedTrigger(s.triggerType)) {
+      // RESOLVED_* waits past closeTime for the result, then expires on mismatch.
+      if (market.result === null) return false;
+      if (!triggerHolds(s.triggerType, s.thresholdPpm, market)) {
+        await expireStrategy(s, now, { reason: "RESULT_MISMATCH", result: market.result, triggerType: s.triggerType });
+        return false;
+      }
+    } else if (closed) {
+      await expireStrategy(s, now, { reason: "MARKET_CLOSED", closeTime: s.expiresAt.toISOString() });
+      return false;
+    }
+
+    const holds = triggerHolds(s.triggerType, s.thresholdPpm, market);
+    const seen = nextConfirmations(s.confirmationsSeen, holds);
+    if (seen !== s.confirmationsSeen) await store.setConfirmations(s.id, seen);
+    return holds && seen >= ports.triggerConfirmations && (await openPerpLeg(s, market));
+  }
+
   /** One keeper loop run for the configured Mode. */
   async function keeperTick(): Promise<TickResult> {
     // Kill switch: no Trigger evaluation, no Perp Leg executions.
-    if (!ports.keeperEnabled) return { armedCount: await store.countArmed(mode), fired: [] };
+    if (!ports.keeperEnabled) return { armedCount: await store.countArmed(mode), fired: [], errors: [] };
 
     const fired: string[] = [];
+    const errors: TickResult["errors"] = [];
     const now = clock.now();
 
+    // One Strategy's failure (e.g. an odds fetch) must not block the others.
     for (const s of await store.listArmed(mode)) {
-      const market = await ports.oddsFor(s).getMarketSnapshot(s.marketId);
-      const closed = now.getTime() >= s.expiresAt.getTime();
-
-      if (closed && isResolvedTrigger(s.triggerType)) {
-        // RESOLVED_* waits past closeTime for the result, then expires on mismatch.
-        if (market.result === null) continue;
-        if (!triggerHolds(s.triggerType, s.thresholdPpm, market)) {
-          await store.transition(s.id, "ARMED", "EXPIRED", now, {
-            reason: "RESULT_MISMATCH",
-            result: market.result,
-            triggerType: s.triggerType,
-          });
-          continue;
-        }
-      } else if (closed) {
-        await store.transition(s.id, "ARMED", "EXPIRED", now, {
-          reason: "MARKET_CLOSED",
-          closeTime: s.expiresAt.toISOString(),
-        });
-        continue;
+      try {
+        if (await evaluateArmed(s, now)) fired.push(s.id);
+      } catch (err) {
+        errors.push({ strategyId: s.id, error: errorMessage(err) });
       }
-
-      const holds = triggerHolds(s.triggerType, s.thresholdPpm, market);
-      const seen = nextConfirmations(s.confirmationsSeen, holds);
-      if (seen !== s.confirmationsSeen) await store.setConfirmations(s.id, seen);
-      if (holds && seen >= ports.triggerConfirmations && (await openPerpLeg(s, market))) fired.push(s.id);
     }
 
     await retryExecutions();
 
-    return { armedCount: await store.countArmed(mode), fired };
+    return { armedCount: await store.countArmed(mode), fired, errors };
   }
 
   return { armStrategy, cancelStrategy, keeperTick };

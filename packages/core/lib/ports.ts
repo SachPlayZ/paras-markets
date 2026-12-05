@@ -55,6 +55,12 @@ export interface PerpFill {
   txSignature: string | null;
 }
 
+/**
+ * Contract: throwing (or returning 0 lots) means the order was definitely NOT
+ * placed; the keeper treats it as a failed attempt and may retry. An executor
+ * with an ambiguous outcome (e.g. a timeout after submit) must resolve it, e.g.
+ * by reading the position, before returning or throwing (#12).
+ */
 export interface PerpExecutor {
   openMarket(p: {
     strategyId: string;
@@ -65,7 +71,7 @@ export interface PerpExecutor {
   }): Promise<PerpFill>;
 }
 
-export type AlertType = "PERP_OPENED" | "FAILED";
+export type AlertType = "PERP_OPENED" | "FAILED" | "EXPIRED";
 
 export interface Alert {
   type: AlertType;

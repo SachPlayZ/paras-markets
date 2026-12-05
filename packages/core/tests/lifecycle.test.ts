@@ -64,6 +64,7 @@ describe("expiry", () => {
     const activity = await h.store.listActivity(armed.id);
     expect(activity.map((a) => a.type)).toEqual(["ARMED", "EXPIRED"]);
     expect(activity[1]!.payload).toMatchObject({ reason: "MARKET_CLOSED" });
+    expect(h.alerts).toEqual([expect.objectContaining({ type: "EXPIRED", strategyId: armed.id, mode: "paper" })]);
   });
 
   it("RESOLVED_* waits past closeTime for the result", async () => {
@@ -328,5 +329,65 @@ describe("concurrency", () => {
     await h.paras.keeperTick();
     expect(calls).toBe(3);
     expect((await h.store.getStrategy(armed.id))?.status).toBe("FAILED");
+  });
+
+  it("never retries an attempt that is still in flight, however long it takes", async () => {
+    // A live order can take longer than the 5s backoff. A second tick must not
+    // treat the in-flight attempt as failed and place another order.
+    const odds = scriptedOdds({ probPpm: 800_000, closeTime: CLOSE });
+    let calls = 0;
+    let finish!: () => void;
+    const inFlight = new Promise<void>((resolve) => (finish = resolve));
+    const perp: PerpExecutor = {
+      async openMarket() {
+        calls += 1;
+        await inFlight;
+        return { filledBaseLots: 10n, priceMicroUsd: MARK, feeMicroUsd: 1n, txSignature: "sig" };
+      },
+    };
+    const h = await createHarness({
+      markPriceMicroUsd: MARK,
+      liveOdds: odds.source,
+      perp,
+      env: { PARAS_TRIGGER_CONFIRMATIONS: "1" },
+    });
+    const armed = await arm(h);
+
+    const slowTick = h.paras.keeperTick(); // claims, attempt 1 hangs
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls).toBe(1);
+
+    h.clock.advance(60_000); // well past the backoff
+    await h.makeParas().keeperTick();
+    expect(calls).toBe(1);
+
+    finish();
+    await slowTick;
+    expect((await h.store.getStrategy(armed.id))?.status).toBe("OPEN");
+    expect(await h.store.getExecution(armed.id)).toMatchObject({ attempts: 1, filledBaseLots: 10n });
+    expect(h.alerts.map((a) => a.type)).toEqual(["PERP_OPENED"]);
+  });
+});
+
+describe("tick isolation", () => {
+  it("one Strategy's odds failure does not stop the others firing", async () => {
+    const good = { probPpm: 800_000, result: null, closeTime: CLOSE };
+    let down = false;
+    const odds: OddsSource = {
+      async getMarketSnapshot(marketId) {
+        if (down && marketId === "BROKEN") throw new Error("odds down");
+        return good;
+      },
+    };
+    const h = await createHarness({ markPriceMicroUsd: MARK, liveOdds: odds, env: { PARAS_TRIGGER_CONFIRMATIONS: "1" } });
+    const broken = await arm(h, { marketId: "BROKEN" });
+    const ok = await arm(h);
+    down = true;
+
+    const tick = await h.paras.keeperTick();
+
+    expect(tick.fired).toEqual([ok.id]);
+    expect(tick.errors).toEqual([{ strategyId: broken.id, error: "odds down" }]);
+    expect((await h.store.getStrategy(broken.id))?.status).toBe("ARMED");
   });
 });

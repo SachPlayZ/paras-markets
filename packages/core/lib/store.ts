@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
 import {
   activity,
   executions,
@@ -122,21 +122,32 @@ export function createDrizzleStore(db: Db) {
           )
       )[0]!.n,
 
-    /** One executions row per Strategy; the unique constraint rejects a second. */
-    async startExecution(strategyId: string, mode: Mode, at?: Date) {
-      await db.insert(executions).values({ strategyId, mode, attempts: 1, executedAt: at ?? null });
+    /**
+     * One executions row per Strategy; the unique constraint rejects a second.
+     * `executedAt` is null while an attempt is in flight and is set when it ends
+     * (fill or recorded failure), so an in-flight attempt is never retried.
+     */
+    async startExecution(strategyId: string, mode: Mode) {
+      await db.insert(executions).values({ strategyId, mode, attempts: 1, executedAt: null });
     },
 
     /**
-     * Optimistic retry claim: bump attempts only if nobody else bumped it since
-     * we read `expectedAttempts`. Concurrent keeper ticks read the same value;
-     * exactly one wins the WHERE and gets the row back.
+     * Optimistic retry claim: bump attempts only if the last attempt has ended
+     * (executedAt set) and nobody else bumped it since we read `expectedAttempts`.
+     * Concurrent keeper ticks read the same value; exactly one wins the WHERE.
+     * Marks the new attempt in flight (executedAt null).
      */
-    async claimExecutionRetry(strategyId: string, expectedAttempts: number, at: Date) {
+    async claimExecutionRetry(strategyId: string, expectedAttempts: number) {
       const [row] = await db
         .update(executions)
-        .set({ attempts: expectedAttempts + 1, executedAt: at })
-        .where(and(eq(executions.strategyId, strategyId), eq(executions.attempts, expectedAttempts)))
+        .set({ attempts: expectedAttempts + 1, executedAt: null })
+        .where(
+          and(
+            eq(executions.strategyId, strategyId),
+            eq(executions.attempts, expectedAttempts),
+            isNotNull(executions.executedAt),
+          ),
+        )
         .returning();
       return row ?? null;
     },
@@ -154,7 +165,7 @@ export function createDrizzleStore(db: Db) {
         .where(eq(executions.strategyId, strategyId));
     },
 
-    /** Record a failed attempt; `executedAt` doubles as the last-attempt time for backoff. */
+    /** Record a failed attempt; `executedAt` marks it ended and starts the backoff. */
     async recordExecutionFailure(strategyId: string, error: string, at: Date) {
       await db.update(executions).set({ lastError: error, executedAt: at }).where(eq(executions.strategyId, strategyId));
     },
