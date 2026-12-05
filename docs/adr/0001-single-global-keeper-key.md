@@ -6,4 +6,4 @@ All users delegate position authority on their isolated Phoenix sub-accounts to 
 
 - No `keeper_keys` table; wizard has no "fund keeper" step.
 - Rotating the key means every user must re-delegate.
-- Withdrawal restriction is unproven until the mainnet smoke test; if a delegate *can* withdraw, revisit.
+- Withdrawal restriction confirmed on the localnet smoke (mainnet program): a delegate cannot withdraw, transfer collateral or sweep (`IncorrectAuthority`). One Keeper key serves many wallets.

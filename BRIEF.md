@@ -73,7 +73,7 @@ Use these exactly. Re-check if something fails.
   - Order packet type: `ImmediateOrCancelOrderPacket` (build via `client.orderPackets`).
   - SDK also has escrow permissions (`delegatedKey`, `expiresAtTimestamp`, `allowedSignerActions`) — **not used in v1**.
 - TP/SL trigger orders exist in the SDK (`conditionalOrders.ts`) — stretch goal only.
-- **VERIFY:** see `docs/VERIFIED.md`. Resolved: Node 22 works; mark price `GET /v1/market/{symbol}/mark-price`; `getTraderStateSnapshot` needs no auth; isolated sub-accounts hold max 1 position, funded cross → `TransferCollateral`. Still for the smoke test: register from India, `placeMarketOrderDelegated` signer set, revoke by re-delegating to self, delegate sweep child→parent, delegate cannot withdraw, reduce-only honoured.
+- **VERIFY:** see `docs/VERIFIED.md`. Resolved: Node 22 works; mark price `GET /v1/market/{symbol}/mark-price`; `getTraderStateSnapshot` needs no auth; isolated sub-accounts hold max 1 position, funded cross → `TransferCollateral`. Localnet smoke (#10, `scripts/localnet-smoke`) settled the rest: the Keeper signs and pays for orders alone, revoke works, a delegate **cannot** sweep or withdraw, and reduce-only holds. **Mainnet is gated**: onboarding needs Phoenix referral activation.
 
 ### 3.2 Jupiter Prediction API
 - Base: `https://api.jup.ag/prediction/v1`. Beta, may break.

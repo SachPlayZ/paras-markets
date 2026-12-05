@@ -2,7 +2,9 @@
 
 Answers to BRIEF.md **VERIFY** items. Source: `@ellipsis-labs/rise@0.13.0` source/d.ts, docs.phoenix.trade, live curl. Checked 5 Dec 2026.
 
-Legend: ✅ confirmed (code/docs/live) · ❓ unclear (needs mainnet smoke test)
+Legend: ✅ confirmed (code/docs/live) · 🧪 confirmed on a local validator running the **mainnet Phoenix program and account snapshot** (`scripts/localnet-smoke`, no real funds) · 📄 docs only · ❓ unclear
+
+Localnet smoke (5 Dec 2026, mainnet slot ~477677100, Agave 4.4.2): gated run 5/5, un-gated run 24/24 as expected. Signatures are local only, so there are no Solscan links. Caveats: the local copy needs `acknowledgedRestartSlot` zeroed to match its own restart sysvar, and the funded run clears the exchange `gated` bit. Orders fill against the snapshot order book.
 
 ## Phoenix (Rise SDK)
 
@@ -15,22 +17,23 @@ Legend: ✅ confirmed (code/docs/live) · ❓ unclear (needs mainnet smoke test)
 | Lot decimals | ✅ | `baseLotsDecimals` may be negative for micro-priced markets (PUMP, kBONK, kSHIB = -2). |
 | `getTraderStateSnapshot` auth | ✅ | No auth. `GET /v1/trader/state/{authority}?traderPdaIndex=`. |
 | `DelegateTrader` semantics | ✅ | Signer `traderWallet`; sets single `newPositionAuthority` on one trader account (set, not append). |
-| Revoke delegation | ❓ | No dedicated revoke ix. Re-call `DelegateTrader` with own wallet as authority — not confirmed on-chain. |
-| Delegate can withdraw | ❓ | Withdraw ixs signed by trader wallet per docs/changelog; delegate likely trade-only. Not proven. |
-| One key delegated by many traders | ❓ | Authority stored per trader account; SDK shows no 1:1 constraint. |
-| Isolated sub-account | ✅ | `traderSubaccountIndex > 0` (0 = cross); `max_positions = 1`. Fund via deposit to cross → `TransferCollateral` to child; sweep back with `TransferCollateralChildToParent`. `assetId` = market id (SOL = 0). |
+| Revoke delegation | 🧪 | Re-calling `DelegateTrader` with the user's own wallet as `newPositionAuthority` works. The Keeper's next order fails with `IncorrectAuthority`. |
+| Delegate can withdraw | 🧪 No | Keeper `WithdrawFunds` from cross or the Sub-account fails with `IncorrectAuthority`. Keeper `TransferCollateral` cross → Sub-account also fails with `IncorrectAuthority`. ADR-0001 holds. |
+| One key delegated by many traders | 🧪 | Two wallets delegated their Sub-accounts to the same Keeper key, and the Keeper opened and closed a position for each. |
+| Isolated sub-account | ✅🧪 | `traderSubaccountIndex > 0` (0 = cross); `max_positions = 1`. Fund via deposit to cross → `TransferCollateral` to child; sweep back with `TransferCollateralChildToParent`. `assetId` = market id (SOL = 0). |
+| Delegate sweep child → cross | 🧪 No | Keeper `TransferCollateralChildToParent` fails with `IncorrectAuthority`. The user-signed sweep works. Use the ADR-0002 fallback: the user signs "Withdraw to main". |
 | Direct USDC deposit to isolated | ❓ | `DepositFunds` accepts subaccount index; not documented. Use cross → transfer. |
-| Fee payer for delegated order | ❓ | Tx builder chooses payer; `traderWallet` readonly. Delegate not required as payer. |
-| Reduce-only on delegated orders | ✅ (packet) / ❓ (on-chain) | IOC packet `orderFlags`, `OrderFlags.ReduceOnly = 128`. |
-| Register from India | ❓ | Smoke test. |
-| `placeMarketOrderDelegated` signer set on mainnet | ❓ | Smoke test. |
+| Fee payer for delegated order | 🧪 | The Keeper is the **only** signer and the fee payer. The trader wallet is read-only and does not sign. Use `placeMarketOrder({ authority: user, positionAuthority: keeper })`. |
+| Reduce-only on delegated orders | 🧪 | Enforced on-chain. An oversized close is clamped to the position size (`Original order size: BaseLots(2), new order size: BaseLots(1)`). On a flat position it is rejected (`OrderReduceOnlyIncreaseExposure`) and never flips short. **Gotcha:** an IOC's `minBaseLotsToFill` defaults to the requested size, so a clamped close fails `OrderIocMinimumNotMet`. The Keeper must close with the exact position size, or set `minBaseUnitsToFill` to 1 lot. |
+| Register from India | ❓ / 🧪 gating | On-chain `RegisterTrader` has no geo check and works for cross and isolated accounts. **Mainnet is `gated` (`exchangeStatus` 131)**, though. A fresh trader gets only `CAN_PLACE_LIMIT \| CAN_PLACE_MARKET`: deposit fails with `TraderCapabilityDenied` and orders are reduce-only (`OrderReduceOnlyViolation`). Onboarding needs Phoenix **referral activation**: `invite().activateReferral` with an authenticated session, or `activateReferralTx` for delegated onboarding. Untested: whether the activation API accepts India. |
+| Delegated order signer set | 🧪 | Plain `PlaceMarketOrder` signed by the position authority works. `PlaceMarketOrderDelegated` is the separate permission-account path (TWAP/escrow), and Paras doesn't need it. |
 
 ## Jupiter Prediction
 
 | Item | Status | Answer |
 |---|---|---|
-| `POST /orders` body | ❓ | TODO |
-| Minimum order size | ❓ | TODO |
+| `POST /orders` body | 📄 | `{ ownerPubkey, marketId, isYes, isBuy, depositAmount, depositMint, contracts? }`. `depositAmount` is in native units (USDC/JupUSD, 6 dp). The response includes `transaction` (base64, user signs), `txMeta`, `order.orderPubkey` and `order.positionPubkey`. Status: `GET /orders/status/{orderPubkey}` (`created\|partiallyfilled\|filled\|failed`). Close: `DELETE /positions/{positionPubkey}`. Claim: `POST /positions/{positionPubkey}/claim`; positions left unclaimed are auto-claimed after 24h. Source: developers.jup.ag/docs/prediction/open-positions.md |
+| Minimum order size | 📄 | **$5** (`5000000`). Smaller orders return `400 Minimum order is $5`. Paper mode currently accepts any amount above zero, so #13 must enforce $5 on Live. |
 | Single Event / Market reads | ✅ | `GET /events/{eventId}` and `GET /markets/{marketId}` are public, no key, and return the object directly (the list route wraps `{ data, pagination }`). Recorded in `fixtures/api/jupiter/`. |
 | Market `result` values | ✅ | Lowercase `"yes"` / `"no"`, `null` while unresolved (checked live 5 Dec 2026 on closed economics markets). |
 | YES price units | ✅ | `pricing.buyYesPriceUsd` / `sellYesPriceUsd` are integer micro-USD (968000 = $0.968); Probability in ppm is numerically the same, so mean = `(buy + sell) / 2`. |
