@@ -3,6 +3,8 @@ export * from "./ports";
 export * from "./store";
 export * from "./factory";
 export * from "./domain/sizing";
+export * from "./domain/risk";
+export * from "./domain/errors";
 export * from "./domain/trigger";
 export * from "./adapters/replay-odds";
 export * from "./adapters/sim-perp";

@@ -4,6 +4,7 @@ import type { Store } from "./store";
 import type { Clock, MarketCatalog, Notifier, OddsSource, PerpPriceSource, Ports } from "./ports";
 import { createReplayOddsSource, type ReplayPath } from "./adapters/replay-odds";
 import { createSimPerpExecutor } from "./adapters/sim-perp";
+import { LIVE_MAX_OPEN_STRATEGIES_PER_WALLET } from "./domain/risk";
 
 export interface Externals {
   store: Store;
@@ -39,7 +40,12 @@ export function createPorts(config: Config, ext: Externals): Ports {
 
   return {
     mode,
+    keeperEnabled: config.keeperEnabled,
     allowedOddsSources: mode === "paper" ? ["live", "replay"] : ["live"],
+    risk: {
+      maxMarginMicroUsd: mode === "live" ? config.liveMaxMarginMicroUsd : null,
+      maxOpenStrategiesPerWallet: mode === "live" ? LIVE_MAX_OPEN_STRATEGIES_PER_WALLET : null,
+    },
     triggerConfirmations: config.triggerConfirmations,
     store: ext.store,
     clock: ext.clock,
