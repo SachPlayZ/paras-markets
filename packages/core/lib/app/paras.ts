@@ -4,7 +4,7 @@ import { DomainError } from "../domain/errors";
 import { DEFAULT_SLIPPAGE_BPS, MAX_SLIPPAGE_BPS, maxAllowedLeverage } from "../domain/risk";
 import { minimumMarginForOneLot, sizeBaseLots } from "../domain/sizing";
 import { isResolvedTrigger, nextConfirmations, triggerHolds } from "../domain/trigger";
-import { yesPositionValueMicroUsd, yesSettlementMicroUsd } from "../domain/yes";
+import { YES_SETTLEMENT_PRICE_MICRO_USD, yesPositionValueMicroUsd, yesSettlementMicroUsd } from "../domain/yes";
 import { liquidationCheck, positionPnlMicroUsd, type LiquidationCheck } from "../domain/liquidation";
 import { suggestRelatedSymbols } from "../domain/related-symbols";
 
@@ -178,18 +178,12 @@ export function createParas(ports: Ports) {
       });
       await store.recordYesFill({
         strategyId: s.id,
+        wallet: s.wallet,
         mode: s.mode,
         shares: fill.shares,
         avgPriceMicroUsd: fill.avgPriceMicroUsd,
         jupiterOrderId: fill.jupiterOrderId,
         txSignature: fill.txSignature,
-        at,
-      });
-      await store.recordActivity({
-        strategyId: s.id,
-        wallet: s.wallet,
-        mode: s.mode,
-        type: "YES_OPENED",
         payload: {
           usdMicroUsd: s.yesMicroUsd.toString(),
           shares: fill.shares.toString(),
@@ -590,7 +584,7 @@ export function createParas(ports: Ports) {
           payload: {
             result: market.result,
             shares: position.size.toString(),
-            settlementPriceMicroUsd: market.result === "yes" ? "1000000" : "0",
+            settlementPriceMicroUsd: (market.result === "yes" ? YES_SETTLEMENT_PRICE_MICRO_USD : 0n).toString(),
             payoutMicroUsd: payoutMicroUsd.toString(),
           },
         });
@@ -608,7 +602,8 @@ export function createParas(ports: Ports) {
 
     const watched = await store.listWatched(mode);
     // Open YES Legs ride the same one-read-per-Event pass, even once their Perp Leg is closed.
-    const yesLegs = await store.listOpenYesPositions(mode);
+    // Only paper YES Legs auto-settle; live ones are claimed by the user (BRIEF).
+    const yesLegs = mode === "paper" ? await store.listOpenYesPositions(mode) : [];
     const watchedIds = new Set(watched.map((s) => s.id));
     const reads = [...watched, ...yesLegs.map((l) => l.strategy).filter((s) => !watchedIds.has(s.id))];
     const { snapshots, errors } = await readWatchedSnapshots(reads);

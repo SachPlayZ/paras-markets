@@ -199,9 +199,12 @@ export function createDrizzleStore(db: Db) {
       (await db.select().from(executions).where(eq(executions.strategyId, strategyId)))[0] ?? null,
 
     /** Record a YES Leg fill: its order and its paper position, atomically. */
+    /** Order, YES position and YES_OPENED activity in one transaction. */
     async recordYesFill(input: {
       strategyId: string;
+      wallet: string;
       mode: Mode;
+      payload: Record<string, unknown>;
       shares: bigint;
       avgPriceMicroUsd: bigint;
       jupiterOrderId: string | null;
@@ -231,6 +234,14 @@ export function createDrizzleStore(db: Db) {
           entryPriceMicroUsd: input.avgPriceMicroUsd,
           status: "open",
           openedAt: input.at,
+        });
+        await tx.insert(activity).values({
+          strategyId: input.strategyId,
+          wallet: input.wallet,
+          mode: input.mode,
+          type: "YES_OPENED",
+          payload: input.payload,
+          ts: input.at,
         });
         return order!;
       });
