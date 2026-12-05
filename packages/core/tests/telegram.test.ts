@@ -340,6 +340,9 @@ describe("alerts per transition (recording Notifier)", () => {
       env: { PARAS_MODE: "live", PARAS_ALLOW_LIVE: "true", PARAS_TRIGGER_CONFIRMATIONS: "1" },
     });
     const s = await arm(h);
+    // A Live Strategy only fires once its Sub-account is delegated to the Keeper.
+    await h.store.insertPhoenixAccount({ strategyId: s.id, wallet: WALLET, symbol: "SOL", subaccountIndex: 1 }, h.clock.now());
+    await h.store.setDelegation(s.id, "KeeperPubkey", h.clock.now());
     await h.paras.keeperTick();
 
     expect(h.alerts).toEqual([

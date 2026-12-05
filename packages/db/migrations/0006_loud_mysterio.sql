@@ -1,0 +1,1 @@
+ALTER TABLE "phoenix_accounts" ADD COLUMN "withdraw_needed_at" timestamp with time zone;

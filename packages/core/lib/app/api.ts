@@ -7,6 +7,7 @@ import { AuthError, type Auth } from "./auth";
 import type { Paras } from "./paras";
 import type { Onboarding } from "./onboarding";
 import { createTelegramLinker } from "./telegram";
+import { solscanTxUrl } from "../domain/solscan";
 
 /** Event tab shown first (BRIEF Q32). */
 export const DEFAULT_EVENT_CATEGORY = "economics";
@@ -34,13 +35,13 @@ const eventsQuerySchema = z.object({ category: z.string().min(1).max(64).default
 const eventIdSchema = z.string().regex(/^[\w-]{1,100}$/);
 const activityQuerySchema = z.object({ strategyId: uuid.optional() });
 const strategyRefSchema = z.object({ strategyId: uuid }).strict();
+/** A base58 Solana transaction signature (64 bytes). */
+const signatureSchema = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{64,90}$/, "base58 transaction signature");
+const withdrawSyncSchema = z.object({ strategyId: uuid, signature: signatureSchema.optional() }).strict();
 const registerSendSchema = z
   .object({ recentBlockhash: z.string().min(1).max(64), signedTransaction: z.string().min(1).max(4000) })
   .strict();
-/** A base58 Solana transaction signature (64 bytes). */
-const confirmBodySchema = z
-  .object({ orderId: uuid, signature: z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{64,90}$/, "base58 transaction signature") })
-  .strict();
+const confirmBodySchema = z.object({ orderId: uuid, signature: signatureSchema }).strict();
 
 export const createStrategySchema = z
   .object({
@@ -85,6 +86,8 @@ const STATUS_BY_CODE: Partial<Record<DomainErrorCode, number>> = {
   YES_ORDER_SIGNATURE_CONFLICT: 409,
   YES_NO_POSITION: 409,
   YES_NOT_SETTLED: 409,
+  STRATEGY_STILL_ACTIVE: 409,
+  NOTHING_TO_WITHDRAW: 409,
 };
 
 /** bigint → decimal string, Date → ISO string, recursively, so the body JSON-encodes losslessly. */
@@ -230,7 +233,11 @@ export function createApi(deps: {
       }),
 
     activity: (token: SessionToken, query: unknown) =>
-      authed(token, async (wallet) => ok({ activity: await paras.listActivity(wallet, activityQuerySchema.parse(query).strategyId) })),
+      authed(token, async (wallet) => {
+        const rows = await paras.listActivity(wallet, activityQuerySchema.parse(query).strategyId);
+        // Solscan links are built here, from the signature stored in the payload.
+        return ok({ activity: rows.map((r) => ({ ...r, solscanUrl: solscanTxUrl(r.payload.txSignature) })) });
+      }),
 
     /** Unsigned register + referral-activation tx for the signed-in wallet (once per wallet). */
     setupRegister: (token: SessionToken) =>
@@ -255,6 +262,20 @@ export function createApi(deps: {
       authed(token, async (wallet) => {
         const { strategyId } = strategyRefSchema.parse(body);
         return ok(await live().revokeTx(wallet, strategyId));
+      }),
+
+    /** Unsigned "Withdraw to main" (Sub-account to cross) for the user's own ended Strategy. */
+    setupWithdrawTx: (token: SessionToken, body: unknown) =>
+      authed(token, async (wallet) => {
+        const { strategyId } = strategyRefSchema.parse(body);
+        return ok(await live().withdrawTx(wallet, strategyId));
+      }),
+
+    /** After signing the sweep: read the chain and clear the "Withdraw to main" flag once empty. */
+    setupWithdrawSync: (token: SessionToken, body: unknown) =>
+      authed(token, async (wallet) => {
+        const { strategyId, signature } = withdrawSyncSchema.parse(body);
+        return ok(await live().syncWithdraw(wallet, strategyId, signature));
       }),
 
     /** After signing: read the chain and record who holds position authority. */

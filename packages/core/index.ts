@@ -32,6 +32,7 @@ export type {
   ProbabilityPpm,
   RegisterSubmit,
   RiskCaps,
+  SubaccountState,
   TraderOnChain,
   TraderStatus,
   UnsignedJupiterTx,
@@ -93,6 +94,21 @@ export {
   type JupiterOddsOptions,
   type JupiterOddsSource,
 } from "./lib/adapters/jupiter-odds";
+export {
+  baseLotsToUnits,
+  createPhoenixPerpExecutor,
+  createRiseSubaccountState,
+  createTradeRpc,
+  createTradeSender,
+  keeperSignerFromSecret,
+  PreflightFailure,
+  RefusedToSign,
+  priceLimitMicroUsd,
+  type PhoenixPerpOptions,
+  type SenderOptions,
+  type TradeRpc,
+} from "./lib/adapters/phoenix-perp";
+export { solscanTxUrl } from "./lib/domain/solscan";
 export { createRiseOnboarding, type RiseOnboardingOptions } from "./lib/adapters/rise-onboarding";
 export {
   createJupiterLiveYesOrders,

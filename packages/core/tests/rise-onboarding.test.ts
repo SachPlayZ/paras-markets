@@ -29,6 +29,7 @@ function fakeRise(opts: { depositPadding?: number } = {}) {
       },
       buildTransferCollateral: record("transfer", 3),
       buildDelegateTrader: record("delegate", 4),
+      buildTransferCollateralChildToParent: record("sweep", 5),
     },
   };
   const rpc = {
@@ -94,6 +95,14 @@ describe("Rise onboarding adapter", () => {
     const tx = await chain.buildRevokeTx({ wallet: user, subaccountIndex: 3 });
     expect(inspect(tx)).toEqual({ version: 0, feePayer: user, signed: false, markers: [4] });
     expect(calls[0]?.params).toMatchObject({ traderWallet: user, traderSubaccountIndex: 3, newPositionAuthority: user });
+  });
+
+  it("builds the Withdraw to main sweep as a user-signed tx paid by the user", async () => {
+    const { chain, calls } = fakeRise();
+    const tx = await chain.buildSweepTx({ wallet: user, subaccountIndex: 2 });
+    expect(inspect(tx)).toEqual({ version: 0, feePayer: user, signed: false, markers: [5] });
+    expect(calls[0]).toMatchObject({ name: "sweep", params: { authority: user, traderPdaIndex: 0, childSubaccountIndex: 2 } });
+    expect(calls[0]!.params).not.toHaveProperty("positionAuthority");
   });
 
   it("surfaces an RPC failure as UpstreamError", async () => {
