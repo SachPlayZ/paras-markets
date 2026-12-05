@@ -9,7 +9,7 @@ describe("config", () => {
       keeperEnabled: true,
       pollIntervalMs: 15_000,
       triggerConfirmations: 2,
-      liveMaxMarginUsd: 20,
+      liveMaxMarginMicroUsd: 20_000_000n,
       oddsSource: "live",
     });
   });

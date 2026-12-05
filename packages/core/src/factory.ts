@@ -32,13 +32,14 @@ export function createPorts(config: Config, ext: Externals): Ports {
 
   const perp =
     mode === "paper"
-      ? createSimPerpExecutor(ext)
+      ? createSimPerpExecutor({ price: ext.price, catalog: ext.catalog, store: ext.store, clock: ext.clock })
       : {
           openMarket: () => Promise.reject(new Error("Live Perp execution not implemented")), // #12
         };
 
   return {
     mode,
+    allowedOddsSources: mode === "paper" ? ["live", "replay"] : ["live"],
     triggerConfirmations: config.triggerConfirmations,
     store: ext.store,
     clock: ext.clock,

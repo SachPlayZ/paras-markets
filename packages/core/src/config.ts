@@ -39,7 +39,7 @@ export function loadConfig(env: Record<string, string | undefined>) {
     keeperEnabled: e.PARAS_KEEPER_ENABLED,
     pollIntervalMs: e.PARAS_POLL_INTERVAL_MS,
     triggerConfirmations: e.PARAS_TRIGGER_CONFIRMATIONS,
-    liveMaxMarginUsd: e.PARAS_LIVE_MAX_MARGIN_USD,
+    liveMaxMarginMicroUsd: BigInt(Math.round(e.PARAS_LIVE_MAX_MARGIN_USD * 1_000_000)),
     oddsSource: e.PARAS_ODDS_SOURCE,
     port: e.PORT,
     databaseUrl: e.DATABASE_URL,

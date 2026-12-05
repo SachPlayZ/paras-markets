@@ -31,7 +31,8 @@ export function createParas(ports: Ports) {
   const { store, clock, mode } = ports;
 
   async function armStrategy(input: ArmStrategyInput): Promise<Strategy> {
-    if (input.oddsSource === "replay" && mode !== "paper") throw new Error("Replay odds source is disabled in live mode");
+    if (!ports.allowedOddsSources.includes(input.oddsSource))
+      throw new Error(`Odds source ${input.oddsSource} is not allowed in ${mode} mode`);
     const market = await ports.catalog.getMarket(input.symbol);
     if (!market) throw new Error(`Unknown or inactive symbol ${input.symbol}`);
     const price = await ports.price.getMarkPrice(input.symbol);
@@ -56,11 +57,11 @@ export function createParas(ports: Ports) {
   }
 
   /** Claim an ARMED Strategy and open its Perp Leg. No-op if another tick claimed it first. */
-  async function execute(s: Strategy, probPpm: number) {
+  async function openPerpLeg(s: Strategy, probPpm: number) {
     const claimed = await store.transition(s.id, "ARMED", "EXECUTING", clock.now(), { probPpm });
     if (!claimed) return false;
-    await store.startExecution(s.id, s.mode);
     try {
+      await store.startExecution(s.id, s.mode);
       const fill = await ports.perp.openMarket({
         strategyId: s.id,
         symbol: s.symbol,
@@ -95,7 +96,7 @@ export function createParas(ports: Ports) {
       const prob = await ports.oddsFor(s).getMarketProbability(s.marketId);
       const seen = nextConfirmations(s.confirmationsSeen, triggerHolds(s.triggerType, s.thresholdPpm, prob));
       if (seen !== s.confirmationsSeen) await store.setConfirmations(s.id, seen);
-      if (prob !== null && seen >= ports.triggerConfirmations && (await execute(s, prob))) fired.push(s.id);
+      if (prob !== null && seen >= ports.triggerConfirmations && (await openPerpLeg(s, prob))) fired.push(s.id);
     }
     return { armedCount: await store.countArmed(mode), fired };
   }

@@ -12,14 +12,13 @@ export type ReplayPath = z.infer<typeof replayPathSchema>;
 
 /**
  * Paper-only scripted Probability path, played from the Strategy's arm time.
- * Returns the last point at or before the elapsed (speed-scaled) offset.
+ * Returns the last point at or before the elapsed offset.
  */
-export function createReplayOddsSource(p: { path: ReplayPath; startAt: Date; clock: Clock; speed?: number }): OddsSource {
-  const speed = p.speed ?? 1;
+export function createReplayOddsSource(p: { path: ReplayPath; startAt: Date; clock: Clock }): OddsSource {
   return {
     async getMarketProbability(marketId): Promise<ProbabilityPpm | null> {
       if (marketId !== p.path.marketId) return null;
-      const elapsedSec = ((p.clock.now().getTime() - p.startAt.getTime()) / 1000) * speed;
+      const elapsedSec = (p.clock.now().getTime() - p.startAt.getTime()) / 1000;
       let current = p.path.points[0]!;
       for (const pt of p.path.points) if (pt.tOffsetSec <= elapsedSec) current = pt;
       return Math.round(current.prob * 1_000_000);

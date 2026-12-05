@@ -72,3 +72,26 @@ describe("walking skeleton: replay-triggered paper long", () => {
     ]);
   });
 });
+
+describe("executions", () => {
+  it("allows only one executions row per Strategy", async () => {
+    const h = await createHarness({ markPriceMicroUsd: 150_000_000n });
+    const s = await h.paras.armStrategy({
+      wallet: "Wallet1111",
+      eventId: FED_EVENT,
+      marketId: FED_25BPS_CUT,
+      triggerType: "PROB_ABOVE",
+      thresholdPpm: 750_000,
+      symbol: "SOL",
+      side: "long",
+      marginMicroUsd: 5_000_000n,
+      leverage: 3,
+      slippageBps: 100,
+      oddsSource: "replay",
+      replayFile: "fed-25bps-cut.json",
+      expiresAt: new Date("2026-12-09T23:59:00Z"),
+    });
+    await h.store.startExecution(s.id, "paper");
+    await expect(h.store.startExecution(s.id, "paper")).rejects.toThrow();
+  });
+});

@@ -1,4 +1,4 @@
-import type { Mode, Side, Strategy } from "@paras/db";
+import type { Mode, OddsSourceKind, Side, Strategy } from "@paras/db";
 import type { Store } from "./store";
 
 /** Probability of YES as integer parts-per-million (0..1_000_000). */
@@ -62,6 +62,8 @@ export interface Notifier {
 
 export interface Ports {
   mode: Mode;
+  /** Odds sources a Strategy may use in this Mode (Replay is paper-only). */
+  allowedOddsSources: readonly OddsSourceKind[];
   triggerConfirmations: number;
   store: Store;
   clock: Clock;

@@ -2,6 +2,8 @@ import type { Store } from "../store";
 import type { Clock, MarketCatalog, PerpExecutor, PerpPriceSource } from "../ports";
 
 const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
+/** Half the slippage in bps: price × (2·10_000 ± bps) / (2·10_000). */
+const HALF_BPS_DENOM = 20_000n;
 
 /**
  * Paper Perp Executor: fills the full size at live mark ± half the slippage against
@@ -18,8 +20,11 @@ export function createSimPerpExecutor(deps: {
       const market = await deps.catalog.getMarket(symbol);
       if (!market) throw new Error(`Unknown market ${symbol}`);
       const mark = await deps.price.getMarkPrice(symbol);
-      const half = BigInt(slippageBps);
-      const price = side === "long" ? ceilDiv(mark * (20_000n + half), 20_000n) : (mark * (20_000n - half)) / 20_000n;
+      const bps = BigInt(slippageBps);
+      const price =
+        side === "long"
+          ? ceilDiv(mark * (HALF_BPS_DENOM + bps), HALF_BPS_DENOM)
+          : (mark * (HALF_BPS_DENOM - bps)) / HALF_BPS_DENOM;
       const notional = (baseLots * price) / 10n ** BigInt(market.baseLotsDecimals);
       const fee = ceilDiv(notional * BigInt(market.takerFeePpm), 1_000_000n);
       await deps.store.insertPaperPosition({
