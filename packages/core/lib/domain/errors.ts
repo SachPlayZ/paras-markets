@@ -12,7 +12,13 @@ export type DomainErrorCode =
   | "STRATEGY_NOT_FOUND"
   | "STRATEGY_NOT_ARMED"
   | "STRATEGY_NOT_OPEN"
-  | "TELEGRAM_NOT_CONFIGURED";
+  | "TELEGRAM_NOT_CONFIGURED"
+  | "LIVE_NOT_CONFIGURED"
+  | "REFERRAL_NOT_CONFIGURED"
+  | "NOT_LIVE_MODE"
+  | "TRADER_NOT_ACTIVATED"
+  | "SUBACCOUNTS_EXHAUSTED"
+  | "PHOENIX_ACCOUNT_NOT_FOUND";
 
 /**
  * A rejected command with a stable code and machine-readable details (e.g. the

@@ -5,6 +5,7 @@ import type { Clock, EventCatalog } from "../ports";
 import type { Store } from "../store";
 import { AuthError, type Auth } from "./auth";
 import type { Paras } from "./paras";
+import type { Onboarding } from "./onboarding";
 import { createTelegramLinker } from "./telegram";
 
 /** Event tab shown first (BRIEF Q32). */
@@ -32,6 +33,10 @@ const signInSchema = z.object({ message: z.string().min(1).max(2000), signature:
 const eventsQuerySchema = z.object({ category: z.string().min(1).max(64).default(DEFAULT_EVENT_CATEGORY) });
 const eventIdSchema = z.string().regex(/^[\w-]{1,100}$/);
 const activityQuerySchema = z.object({ strategyId: uuid.optional() });
+const strategyRefSchema = z.object({ strategyId: uuid }).strict();
+const registerSendSchema = z
+  .object({ recentBlockhash: z.string().min(1).max(64), signedTransaction: z.string().min(1).max(4000) })
+  .strict();
 
 export const createStrategySchema = z
   .object({
@@ -62,6 +67,12 @@ const STATUS_BY_CODE: Partial<Record<DomainErrorCode, number>> = {
   STRATEGY_NOT_ARMED: 409,
   STRATEGY_NOT_OPEN: 409,
   TELEGRAM_NOT_CONFIGURED: 503,
+  LIVE_NOT_CONFIGURED: 503,
+  REFERRAL_NOT_CONFIGURED: 503,
+  NOT_LIVE_MODE: 409,
+  TRADER_NOT_ACTIVATED: 409,
+  SUBACCOUNTS_EXHAUSTED: 409,
+  PHOENIX_ACCOUNT_NOT_FOUND: 404,
 };
 
 class UpstreamError extends Error {
@@ -97,6 +108,8 @@ export function createApi(deps: {
   events: EventCatalog;
   /** Omit when Telegram is not configured: the link route then answers 503. */
   telegram?: TelegramApiDeps;
+  /** Omit when Live onboarding is not configured: the setup routes then answer 503. */
+  onboarding?: Onboarding;
   log?: (err: unknown) => void;
 }) {
   const { paras, auth, events } = deps;
@@ -117,13 +130,19 @@ export function createApi(deps: {
     }
   }
 
-  /** Event reads hit Jupiter: a failure there is a 502, not our 500. */
+  /** Reads of Jupiter or Phoenix: a failure there is a 502, not our 500. */
   const upstream = async <T>(read: () => Promise<T>): Promise<T> => {
     try {
       return await read();
     } catch (err) {
+      if (err instanceof DomainError) throw err;
       throw new UpstreamError(err);
     }
+  };
+
+  const live = (): Onboarding => {
+    if (!deps.onboarding) throw new DomainError("LIVE_NOT_CONFIGURED", "Live onboarding is not configured on this server");
+    return deps.onboarding;
   };
 
   const ok = (body: unknown, status = 200): ApiResponse => ({ status, body: toJson(body) });
@@ -179,6 +198,38 @@ export function createApi(deps: {
 
     activity: (token: SessionToken, query: unknown) =>
       authed(token, async (wallet) => ok({ activity: await paras.listActivity(wallet, activityQuerySchema.parse(query).strategyId) })),
+
+    /** Unsigned register + referral-activation tx for the signed-in wallet (once per wallet). */
+    setupRegister: (token: SessionToken) =>
+      authed(token, async (wallet) => ok(await upstream(() => live().registerTx(wallet)))),
+
+    /** Submit the user-signed register tx; Phoenix co-signs and sends it. */
+    setupRegisterSend: (token: SessionToken, body: unknown) =>
+      authed(token, async (wallet) => {
+        const signed = registerSendSchema.parse(body);
+        return ok(await upstream(() => live().sendRegister(wallet, signed)));
+      }),
+
+    /** Allocate the Strategy Sub-account and return its unsigned arm tx(s). */
+    setupArmTx: (token: SessionToken, body: unknown) =>
+      authed(token, async (wallet) => {
+        const { strategyId } = strategyRefSchema.parse(body);
+        return ok(await upstream(() => live().armTx(wallet, strategyId)));
+      }),
+
+    /** Unsigned tx re-delegating the Strategy Sub-account to the wallet itself. */
+    setupRevoke: (token: SessionToken, body: unknown) =>
+      authed(token, async (wallet) => {
+        const { strategyId } = strategyRefSchema.parse(body);
+        return ok(await upstream(() => live().revokeTx(wallet, strategyId)));
+      }),
+
+    /** After signing: read the chain and record who holds position authority. */
+    setupSync: (token: SessionToken, body: unknown) =>
+      authed(token, async (wallet) => {
+        const { strategyId } = strategyRefSchema.parse(body);
+        return ok({ account: await upstream(() => live().syncDelegation(wallet, strategyId)) });
+      }),
 
     /** Issue a one-time Telegram link deep link for the signed-in wallet. */
     telegramLink: (token: SessionToken) =>

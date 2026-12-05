@@ -179,6 +179,34 @@ export const telegramLinks = pgTable(
   (t) => [index("telegram_links_wallet_idx").on(t.wallet)],
 );
 
+/**
+ * The Strategy Sub-account of one Live Strategy (ADR-0002). The row reserves the
+ * sub-account index at arm-tx time; `delegated_at` is set once the chain shows
+ * the Keeper as position authority. `(wallet, trader_pda_index, subaccount_index)`
+ * is unique so two Strategies never share an index.
+ */
+export const phoenixAccounts = pgTable(
+  "phoenix_accounts",
+  {
+    strategyId: uuid("strategy_id")
+      .primaryKey()
+      .references(() => strategies.id),
+    wallet: text("wallet")
+      .notNull()
+      .references(() => users.wallet),
+    traderPdaIndex: integer("trader_pda_index").notNull().default(0),
+    symbol: text("symbol").notNull(),
+    /** Isolated sub-account index, always > 0 (0 is the cross account). */
+    subaccountIndex: integer("subaccount_index").notNull(),
+    /** Position authority last seen on chain (the Keeper once armed, the wallet after a revoke); null until first synced. */
+    delegatedTo: text("delegated_to"),
+    delegatedAt: ts("delegated_at"),
+    sweptAt: ts("swept_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [unique("phoenix_accounts_wallet_subaccount_uq").on(t.wallet, t.traderPdaIndex, t.subaccountIndex)],
+);
+
 /** One-use Sign-In With Solana nonces: the exact message issued, consumed once on sign-in. */
 export const authNonces = pgTable("auth_nonces", {
   nonce: text("nonce").primaryKey(),

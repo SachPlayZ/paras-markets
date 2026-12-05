@@ -9,10 +9,12 @@ import {
   createDrizzleStore,
   createJupiterEventCatalog,
   createJupiterOddsSource,
+  createOnboarding,
   createParas,
   createPhoenixMarketCatalog,
   createPhoenixPriceSource,
   createPorts,
+  createRiseOnboarding,
   loadConfig,
   replayPathSchema,
   type Api,
@@ -43,8 +45,19 @@ function build(): Api {
     // Strategy input only admits plain `name.json` replay files.
     loadReplay: (file) => replayPathSchema.parse(JSON.parse(readFileSync(resolve(REPLAYS_DIR, file), "utf8"))),
   });
+  // Live onboarding needs live mode, the Keeper's public key and an RPC; otherwise the setup routes answer 503.
+  const onboarding =
+    config.mode === "live" && config.keeperAddress && config.solanaRpcUrl
+      ? createOnboarding({
+          ports,
+          chain: createRiseOnboarding({ apiUrl: config.phoenixApiUrl, rpcUrl: config.solanaRpcUrl }),
+          keeper: config.keeperAddress,
+          referralCode: config.phoenixReferralCode,
+        })
+      : undefined;
   return createApi({
     paras: createParas(ports),
+    onboarding,
     auth: createAuth({ store, clock, secret: config.sessionSecret, domain: config.webDomain }),
     events: createJupiterEventCatalog(jupiter),
     telegram: config.telegramBotUsername

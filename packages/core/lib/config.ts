@@ -19,6 +19,10 @@ const envSchema = z
     JUPITER_PREDICTION_API_URL: z.url().default("https://api.jup.ag/prediction/v1"),
     JUPITER_API_KEY: z.string().optional(),
     KEEPER_SECRET_KEY: z.string().optional(),
+    /** Public key of the global Keeper (ADR-0001); web needs it to build Delegation, never the secret. */
+    PARAS_KEEPER_ADDRESS: z.string().optional(),
+    /** Phoenix referral code used to activate new traders (server only). */
+    PHOENIX_REFERRAL_CODE: z.string().optional(),
     TELEGRAM_BOT_TOKEN: z.string().optional(),
     /** Bot username (no @), used to build `https://t.me/<bot>?start=<token>` deep links. */
     TELEGRAM_BOT_USERNAME: z.string().optional(),
@@ -52,6 +56,8 @@ export function loadConfig(env: Record<string, string | undefined>) {
     jupiterPredictionApiUrl: e.JUPITER_PREDICTION_API_URL,
     jupiterApiKey: e.JUPITER_API_KEY,
     keeperSecretKey: e.KEEPER_SECRET_KEY,
+    keeperAddress: e.PARAS_KEEPER_ADDRESS,
+    phoenixReferralCode: e.PHOENIX_REFERRAL_CODE,
     telegramBotToken: e.TELEGRAM_BOT_TOKEN,
     telegramBotUsername: e.TELEGRAM_BOT_USERNAME,
     sessionSecret: e.SESSION_SECRET,

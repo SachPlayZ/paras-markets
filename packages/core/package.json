@@ -5,7 +5,9 @@
   "exports": { ".": "./index.ts" },
   "scripts": { "typecheck": "tsc -p .", "live-check": "tsx scripts/live-odds-check.ts" },
   "dependencies": {
+    "@ellipsis-labs/rise": "0.13.0",
     "@paras/db": "workspace:*",
+    "@solana/kit": "8.6.0",
     "drizzle-orm": "0.45.4",
     "zod": "4.6.7"
   },

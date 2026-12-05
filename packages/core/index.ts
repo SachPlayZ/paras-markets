@@ -23,11 +23,16 @@ export type {
   PerpFill,
   PerpPosition,
   PerpPriceSource,
+  PhoenixOnboarding,
   Ports,
   PredictionExecutor,
   PredictionFill,
   ProbabilityPpm,
+  RegisterSubmit,
   RiskCaps,
+  TraderOnChain,
+  TraderStatus,
+  UnsignedTx,
 } from "./lib/ports";
 export { DomainError, type DomainErrorCode } from "./lib/domain/errors";
 export { createDrizzleStore, type Store } from "./lib/store";
@@ -42,6 +47,13 @@ export {
   type TickResult,
 } from "./lib/app/paras";
 export { createAuth, AuthError, CHALLENGE_TTL_MS, SESSION_TTL_MS, type Auth, type AuthOptions } from "./lib/app/auth";
+export {
+  createOnboarding,
+  type ArmTxResult,
+  type Onboarding,
+  type OnboardingDeps,
+  type RegisterTxResult,
+} from "./lib/app/onboarding";
 export {
   createTelegramLinker,
   telegramDeepLink,
@@ -76,6 +88,7 @@ export {
   type JupiterOddsOptions,
   type JupiterOddsSource,
 } from "./lib/adapters/jupiter-odds";
+export { createRiseOnboarding, type RiseOnboardingOptions } from "./lib/adapters/rise-onboarding";
 export { createPhoenixPriceSource, type PhoenixPriceOptions } from "./lib/adapters/phoenix-price";
 export { createPhoenixMarketCatalog, type PhoenixCatalogOptions } from "./lib/adapters/phoenix-catalog";
 export { decimalToMicro } from "./lib/adapters/decimal";
