@@ -21,6 +21,8 @@ const envSchema = z
     KEEPER_SECRET_KEY: z.string().optional(),
     TELEGRAM_BOT_TOKEN: z.string().optional(),
     SESSION_SECRET: z.string().optional(),
+    /** Domain named in the Sign-In With Solana message. */
+    PARAS_WEB_DOMAIN: z.string().default("localhost:3000"),
   })
   .refine((e) => !(e.PARAS_MODE === "live" && e.PARAS_ODDS_SOURCE === "replay"), {
     message: "Replay odds source is disabled in live mode",
@@ -50,5 +52,6 @@ export function loadConfig(env: Record<string, string | undefined>) {
     keeperSecretKey: e.KEEPER_SECRET_KEY,
     telegramBotToken: e.TELEGRAM_BOT_TOKEN,
     sessionSecret: e.SESSION_SECRET,
+    webDomain: e.PARAS_WEB_DOMAIN,
   };
 }

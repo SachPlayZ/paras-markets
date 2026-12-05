@@ -81,7 +81,7 @@ describe("close-perp command", () => {
     });
     const s = await open(h);
 
-    await expect(h.paras.closePerp(s.id, "OtherWallet")).rejects.toThrow(/another wallet/);
+    await expect(h.paras.closePerp(s.id, "OtherWallet")).rejects.toThrow(/not found/);
     expect((await h.store.getStrategy(s.id))?.status).toBe("OPEN");
 
     const closed = await h.paras.closePerp(s.id, "Wallet1111");

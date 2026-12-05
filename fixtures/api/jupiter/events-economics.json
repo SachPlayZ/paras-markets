@@ -1,0 +1,645 @@
+{
+  "data": [
+    {
+      "eventId": "POLY-770450",
+      "isActive": true,
+      "isLive": false,
+      "category": "economics",
+      "subcategory": "",
+      "tags": [
+        "economics",
+        "economy",
+        "politics",
+        "trump",
+        "finance",
+        "fed-rates",
+        "fed",
+        "fomc",
+        "kevin-warsh",
+        "Global-Rates",
+        "jerome-powell",
+        "economic-policy",
+        "macro-indicators",
+        "recurring"
+      ],
+      "metadata": {
+        "slug": "fed-decision-in-december-20260729232808632",
+        "title": "Fed Decision in December?",
+        "isLive": false,
+        "series": "polymarket",
+        "eventId": "POLY-770450",
+        "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/fed-decision-in-september-762-c4RyWuxRPo1L.jpg",
+        "subtitle": "",
+        "closeTime": "2026-12-09T23:59:00Z"
+      },
+      "volumeUsd": "105555878000000",
+      "volume24hr": "10293546000000",
+      "beginAt": null,
+      "closeCondition": "This market will close and expire after a winner is declared.",
+      "rulesPdf": "",
+      "markets": [
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-3215008",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "25 bps increase",
+          "openTime": 1785372913,
+          "closeTime": 1796860740,
+          "isTeamMarket": false,
+          "rulesPrimary": "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's December 2026 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for December 8-9, 2026 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their December meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 970000,
+            "sellYesPriceUsd": 969000,
+            "sellNoPriceUsd": 30000,
+            "buyNoPriceUsd": 31000,
+            "volume": 22175705
+          },
+          "imageUrl": null,
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "111662129652828266889360374468657435151479595863413519836161861837506140152890",
+            "94483965432909797688470702512207472940215538148754820061518518664128018848687"
+          ],
+          "conditionId": "0x8a4196617dcb703e49d9bb36d3847bf6a75fd364dbd19f8d408ac944bf1a03d8",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        },
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-3215007",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "No change",
+          "openTime": 1785372228,
+          "closeTime": 1796860740,
+          "isTeamMarket": false,
+          "rulesPrimary": "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's December 2026 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for December 8-9, 2026 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their December meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 17000,
+            "sellYesPriceUsd": 16000,
+            "sellNoPriceUsd": 983000,
+            "buyNoPriceUsd": 984000,
+            "volume": 27490205
+          },
+          "imageUrl": null,
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "42865728742506860386768556888821101266630139112044622335353850919229585308601",
+            "8077351031134730167836761678618167504307708651130165095377248922919635337796"
+          ],
+          "conditionId": "0x723822eb2b143cee54c0bd7c1efba322b21f0051984c266df8879c394f1011c0",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        },
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-3215009",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "50+ bps increase",
+          "openTime": 1785373312,
+          "closeTime": 1796860740,
+          "isTeamMarket": false,
+          "rulesPrimary": "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's December 2026 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for December 8-9, 2026 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their December meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 13000,
+            "sellYesPriceUsd": 12000,
+            "sellNoPriceUsd": 987000,
+            "buyNoPriceUsd": 988000,
+            "volume": 19772794
+          },
+          "imageUrl": null,
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "35090254409399344650860070211816464534198960801264823587796928404808383727584",
+            "17037715451587457598270390992151934195448806241696976473961259598235638233970"
+          ],
+          "conditionId": "0xa5f8a44504de30fa36fff2406b2b27b3d15476ed50448e4fc3ead4861d8a5e3e",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        }
+      ],
+      "sportsMarketGroups": []
+    },
+    {
+      "eventId": "POLY-770451",
+      "isActive": true,
+      "isLive": false,
+      "category": "economics",
+      "subcategory": "",
+      "tags": [
+        "economics",
+        "economy",
+        "politics",
+        "trump",
+        "finance",
+        "fed-rates",
+        "kevin-warsh",
+        "Global-Rates",
+        "jerome-powell",
+        "economic-policy",
+        "macro-indicators",
+        "fed",
+        "fomc",
+        "recurring"
+      ],
+      "metadata": {
+        "slug": "fed-decision-in-january-20260729233815502",
+        "title": "Fed Decision in January?",
+        "isLive": false,
+        "series": "polymarket",
+        "eventId": "POLY-770451",
+        "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/fed-decision-in-september-762-c4RyWuxRPo1L.jpg",
+        "subtitle": "",
+        "closeTime": "2027-01-27T23:59:00Z"
+      },
+      "volumeUsd": "6754012000000",
+      "volume24hr": "582491000000",
+      "beginAt": null,
+      "closeCondition": "This market will close and expire after a winner is declared.",
+      "rulesPdf": "",
+      "markets": [
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-3215013",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "25 bps increase",
+          "openTime": 1785372580,
+          "closeTime": 1801112340,
+          "isTeamMarket": false,
+          "rulesPrimary": "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's January 2027 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for January 26-27, 2027 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their January meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 540000,
+            "sellYesPriceUsd": 530000,
+            "sellNoPriceUsd": 460000,
+            "buyNoPriceUsd": 470000,
+            "volume": 1945690
+          },
+          "imageUrl": null,
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "58421987972100586826330616250690474504359298033602990223828098109695719571344",
+            "63396423986062034636625373404202970920080078602349826866595954726582462497358"
+          ],
+          "conditionId": "0x50642b28be893e8752649e9ae6d687558fc5dcfeeecd10713cf59ef6ea0edce4",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        },
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-3215012",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "No change",
+          "openTime": 1785372706,
+          "closeTime": 1801112340,
+          "isTeamMarket": false,
+          "rulesPrimary": "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's January 2027 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for January 26-27, 2027 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their January meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 430000,
+            "sellYesPriceUsd": 420000,
+            "sellNoPriceUsd": 570000,
+            "buyNoPriceUsd": 580000,
+            "volume": 1330162
+          },
+          "imageUrl": null,
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "63563009510989471204377539732457086916124654411092982704760023438039220215330",
+            "36342864926284644003283595741257595655709757799681943153551982143131732331338"
+          ],
+          "conditionId": "0xf6e7c89ec4b5d3c887ed9b70dfbcac9392e287367783ce475d32e8c16ed9f61c",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        },
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-3215011",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "25 bps decrease",
+          "openTime": 1785373154,
+          "closeTime": 1801112340,
+          "isTeamMarket": false,
+          "rulesPrimary": "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's January 2027 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for January 26-27, 2027 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their January meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 18000,
+            "sellYesPriceUsd": 15000,
+            "sellNoPriceUsd": 982000,
+            "buyNoPriceUsd": 985000,
+            "volume": 1319322
+          },
+          "imageUrl": null,
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "55531205670373260499988385930313327116586167390725681551489621136380793885916",
+            "109592678904810057002493483716660995296395997473352977641574408716547799045975"
+          ],
+          "conditionId": "0x0bbe79a986a3f84ea82ebe714159fcfaa488f80df878599e2cd9297ea57ee60f",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        }
+      ],
+      "sportsMarketGroups": []
+    },
+    {
+      "eventId": "POLY-1034268",
+      "isActive": true,
+      "isLive": false,
+      "category": "economics",
+      "subcategory": "",
+      "tags": [
+        "economics",
+        "economy",
+        "finance",
+        "fed-rates",
+        "fed",
+        "cpi-release",
+        "macro-single",
+        "jerome-powell",
+        "economic-policy",
+        "kevin-warsh"
+      ],
+      "metadata": {
+        "slug": "another-fed-rate-hike-in-2026",
+        "title": "Another Fed rate hike in 2026?",
+        "isLive": false,
+        "series": "polymarket",
+        "eventId": "POLY-1034268",
+        "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/will-the-fed-raise-interest-rates-in-2025-PQTEYZMvmAGr.jpg",
+        "subtitle": "",
+        "closeTime": "2026-12-09T00:00:00Z"
+      },
+      "volumeUsd": "3485826000000",
+      "volume24hr": "444601000000",
+      "beginAt": null,
+      "closeCondition": "This market will close and expire after a winner is declared.",
+      "rulesPdf": "",
+      "markets": [
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-4620900",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "Yes",
+          "openTime": 1789583059,
+          "closeTime": 1796878740,
+          "isTeamMarket": false,
+          "rulesPrimary": "This market will resolve to \u201cYes\u201d if the upper bound of the target federal funds rate is increased at any point between September 17, 2026 and the completion of the Fed's December 2026 meeting, currently scheduled for December 8 to 9, 2026, inclusive of any rate hike announced as a result of the December meeting. Otherwise, this market will resolve to \u201cNo\u201d.\n\nAny change to the target federal funds rate announced at the conclusion of the September 15 to 16, 2026 FOMC meeting will not count toward this market. Emergency rate hikes announced on or after September 17, 2026 will qualify.\n\nThis market may not resolve to \"No\" until the Fed has released its rate change decision following its December meeting.\n\nThe primary resolution source for this market will be the official website of the Federal Reserve (https://www.federalreserve.gov/monetarypolicy/openmarket.htm), however a consensus of credible reporting may also be used.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 983000,
+            "sellYesPriceUsd": 982000,
+            "sellNoPriceUsd": 17000,
+            "buyNoPriceUsd": 18000,
+            "volume": 3485826
+          },
+          "imageUrl": null,
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "834988939366537589681339435844742816680296103724655311351481456389958777625",
+            "51699731593220798404378104978434018325263546766663573208722653674626387696963"
+          ],
+          "conditionId": "0x9b1a03b41a1a68c209e9c3caf3d8af3f878420d6dbe8cb8afffd66049e73b114",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        }
+      ],
+      "sportsMarketGroups": []
+    },
+    {
+      "eventId": "POLY-79041",
+      "isActive": true,
+      "isLive": false,
+      "category": "economics",
+      "subcategory": "economy",
+      "tags": [
+        "economy",
+        "business",
+        "finance",
+        "ai",
+        "tech",
+        "big-tech",
+        "economics",
+        "recurring",
+        "ai-bubble",
+        "jensen-huang"
+      ],
+      "metadata": {
+        "slug": "largest-company-end-of-december-2026",
+        "title": "Largest Company end of December 2026?",
+        "isLive": false,
+        "series": "polymarket",
+        "eventId": "POLY-79041",
+        "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/largest-company-eoy-KS99l6lbxfCc.jpg",
+        "subtitle": "",
+        "closeTime": "2026-12-31T00:00:00Z"
+      },
+      "volumeUsd": "12844140000000",
+      "volume24hr": "178203000000",
+      "beginAt": "1762982544.034",
+      "closeCondition": "This market will close and expire after a winner is declared.",
+      "rulesPdf": "",
+      "markets": [
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-676741",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "Apple",
+          "openTime": 1762982216,
+          "closeTime": 1798779540,
+          "isTeamMarket": false,
+          "rulesPrimary": "This market will resolve to the largest company in the world by market cap on December 31, 2026, as of market close.\n\nThe resolution source for this market will be a consensus of credible reporting.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 969000,
+            "sellYesPriceUsd": 965000,
+            "sellNoPriceUsd": 31000,
+            "buyNoPriceUsd": 35000,
+            "volume": 1984997
+          },
+          "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/will-apple-be-the-largest-company-in-the-world-by-market-cap-on-december-31-pbFWqs73s_IJ.png",
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "9875273331604434310973374077817381730908757452538191940842519381772366848",
+            "102723918081644490126383882876216056971015484595406893020273651317068912986031"
+          ],
+          "conditionId": "0x55a5a4b50b7947482e95af8f638fa0b8d9a46740c5cd04c6799443e83565176a",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        },
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-676739",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "NVIDIA",
+          "openTime": 1762982216,
+          "closeTime": 1798779540,
+          "isTeamMarket": false,
+          "rulesPrimary": "This market will resolve to the largest company in the world by market cap on December 31, 2026, as of market close.\n\nThe resolution source for this market will be a consensus of credible reporting.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 27000,
+            "sellYesPriceUsd": 24000,
+            "sellNoPriceUsd": 973000,
+            "buyNoPriceUsd": 976000,
+            "volume": 2598475
+          },
+          "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/will-nvidia-be-the-largest-company-in-the-world-by-market-cap-on-december-31-g6lIgsIlD7lN.jpg",
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "11876606915924142133615854761923277060697657209957870741155164849437788272266",
+            "114033095271617070714983865791504478906266507670567428753203001241312040895286"
+          ],
+          "conditionId": "0x684e5b72d4e407695397a79ed75ef37273c2655ca2548791a4153233d3744696",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        },
+        {
+          "provider": "polymarket",
+          "marketId": "POLY-676742",
+          "status": "open",
+          "result": null,
+          "marketResultPubkey": null,
+          "title": "Alphabet",
+          "openTime": 1762982219,
+          "closeTime": 1798779540,
+          "isTeamMarket": false,
+          "rulesPrimary": "This market will resolve to the largest company in the world by market cap on December 31, 2026, as of market close.\n\nThe resolution source for this market will be a consensus of credible reporting.",
+          "rulesSecondary": "",
+          "resolveAt": null,
+          "pricing": {
+            "buyYesPriceUsd": 6000,
+            "sellYesPriceUsd": 4000,
+            "sellNoPriceUsd": 994000,
+            "buyNoPriceUsd": 996000,
+            "volume": 1570081
+          },
+          "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/will-alphabet-be-the-largest-company-in-the-world-by-market-cap-on-december-31-lEzVRf5o__Mf.png",
+          "team": null,
+          "outcomes": [
+            "Yes",
+            "No"
+          ],
+          "clobTokenIds": [
+            "62009449847159122385971991480139610869824965029008686522071073076098387124747",
+            "54398790535896757998414933803834478150495648270732685658889540342278545164806"
+          ],
+          "conditionId": "0x39676b9161ea372b38115423a5de8f700f1888c35dd0fb2be07d96510ec28f7c",
+          "comboStatus": "disabled",
+          "marketOptions": [
+            {
+              "label": "Yes",
+              "buyYes": true
+            },
+            {
+              "label": "No",
+              "buyYes": false
+            }
+          ],
+          "sportsMarketType": null,
+          "sportsLine": null,
+          "periodType": null,
+          "periodNumber": null,
+          "gameNumber": null
+        }
+      ],
+      "sportsMarketGroups": []
+    }
+  ],
+  "pagination": {
+    "start": 0,
+    "end": 4,
+    "hasNext": true
+  }
+}

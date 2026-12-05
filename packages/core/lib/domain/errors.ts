@@ -8,7 +8,10 @@ export type DomainErrorCode =
   | "ORDER_BELOW_MIN_LOT"
   | "MARGIN_ABOVE_MAX"
   | "TOO_MANY_OPEN_STRATEGIES"
-  | "INVALID_YES_AMOUNT";
+  | "INVALID_YES_AMOUNT"
+  | "STRATEGY_NOT_FOUND"
+  | "STRATEGY_NOT_ARMED"
+  | "STRATEGY_NOT_OPEN";
 
 /**
  * A rejected command with a stable code and machine-readable details (e.g. the

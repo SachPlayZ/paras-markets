@@ -158,3 +158,12 @@ export const activity = pgTable(
   },
   (t) => [index("activity_wallet_mode_ts_idx").on(t.wallet, t.mode, t.ts)],
 );
+
+/** One-use Sign-In With Solana nonces: the exact message issued, consumed once on sign-in. */
+export const authNonces = pgTable("auth_nonces", {
+  nonce: text("nonce").primaryKey(),
+  wallet: text("wallet").notNull(),
+  message: text("message").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+});

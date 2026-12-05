@@ -209,23 +209,33 @@ export function createParas(ports: Ports) {
 
   /** Cancel an ARMED Strategy. Scoped to the owning wallet. */
   async function cancelStrategy(id: string, wallet: string): Promise<Strategy> {
-    const s = await store.getStrategy(id);
-    if (!s) throw new Error(`Strategy ${id} not found`);
-    if (s.wallet !== wallet) throw new Error(`Strategy ${id} belongs to another wallet`);
+    await ownStrategy(id, wallet);
     const cancelled = await store.transition(id, "ARMED", "CANCELLED", clock.now());
-    if (!cancelled) throw new Error(`Strategy ${id} is not ARMED`);
+    if (!cancelled) throw new DomainError("STRATEGY_NOT_ARMED", `Strategy ${id} is not ARMED`, { id });
     return cancelled;
   }
 
   /** Close an OPEN Perp Leg on user command. Scoped to the owning wallet. */
   async function closePerp(id: string, wallet: string): Promise<Strategy> {
-    const s = await store.getStrategy(id);
-    if (!s) throw new Error(`Strategy ${id} not found`);
-    if (s.wallet !== wallet) throw new Error(`Strategy ${id} belongs to another wallet`);
-    if (s.status !== "OPEN") throw new Error(`Strategy ${id} is not OPEN`);
-    if (!(await closePosition(s, "CLOSED", "USER", clock.now()))) throw new Error(`Strategy ${id} is not OPEN`);
+    const s = await ownStrategy(id, wallet);
+    if (s.status !== "OPEN" || !(await closePosition(s, "CLOSED", "USER", clock.now())))
+      throw new DomainError("STRATEGY_NOT_OPEN", `Strategy ${id} is not OPEN`, { id });
     return (await store.getStrategy(id))!;
   }
+
+  /** A Strategy owned by this wallet in this Mode; anything else reads as not found. */
+  async function ownStrategy(id: string, wallet: string): Promise<Strategy> {
+    const s = await store.getStrategy(id);
+    if (!s || s.wallet !== wallet || s.mode !== mode)
+      throw new DomainError("STRATEGY_NOT_FOUND", `Strategy ${id} not found`, { id });
+    return s;
+  }
+
+  /** The wallet's Strategies in this Mode, newest first. */
+  const listStrategies = (wallet: string) => store.listStrategies(wallet, mode);
+
+  /** The wallet's activity in this Mode, newest first, optionally for one Strategy. */
+  const listActivity = (wallet: string, strategyId?: string) => store.listWalletActivity(wallet, mode, strategyId);
 
   /**
    * Claim OPEN → CLOSED/LIQUIDATED and flatten the Perp Leg. The transition is
@@ -658,7 +668,7 @@ export function createParas(ports: Ports) {
     );
   }
 
-  return { armStrategy, cancelStrategy, closePerp, keeperTick, relatedSymbols };
+  return { armStrategy, cancelStrategy, closePerp, listStrategies, listActivity, keeperTick, relatedSymbols };
 }
 
 export type Paras = ReturnType<typeof createParas>;
