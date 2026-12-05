@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { ExternalCallLogger, MarketCatalog, MarketInfo } from "../ports";
-import { decimalToMicroUsd } from "./decimal";
-import type { FetchLike } from "./jupiter-odds";
+import type { MarketCatalog, MarketInfo } from "../ports";
+import { decimalToMicro } from "./decimal";
+import { httpClient, type HttpOptions } from "./http";
 
 const exchangeMarketSchema = z.object({
   symbol: z.string(),
@@ -24,66 +24,37 @@ const marketStatsSchema = z.object({
   ),
 });
 
-export interface PhoenixCatalogOptions {
-  baseUrl: string;
+export interface PhoenixCatalogOptions extends HttpOptions {
   /** Catalog cache lifetime; the symbol list changes rarely. */
   ttlMs?: number;
-  fetchImpl?: FetchLike;
-  now?: () => number;
-  log?: ExternalCallLogger;
 }
 
 interface CacheEntry {
   at: number;
   markets: MarketInfo[];
+  /** Keyed by upper-cased symbol: lookups are case-insensitive (kBONK, sol). */
   bySymbol: Map<string, MarketInfo>;
 }
 
 /** All active Phoenix markets from /exchange/markets, with 24h volume from the public stats route. */
 export function createPhoenixMarketCatalog(o: PhoenixCatalogOptions): MarketCatalog {
-  const base = o.baseUrl.replace(/\/+$/, "");
   const ttlMs = o.ttlMs ?? 60_000;
-  const fetchImpl = o.fetchImpl ?? (fetch as FetchLike);
-  const now = o.now ?? (() => Date.now());
+  const { getJson, now } = httpClient(o);
 
   let cache: CacheEntry | undefined;
   let inflight: Promise<CacheEntry> | undefined;
 
-  async function request(url: string, call: string, detail: Record<string, unknown>): Promise<unknown> {
-    const started = now();
-    let status: number | undefined;
-    try {
-      const res = await fetchImpl(url, { headers: { accept: "application/json" } });
-      status = res.status;
-      if (!res.ok) throw new Error(`${call} HTTP ${res.status}`);
-      const body = await res.json();
-      o.log?.({ call, outcome: "ok", latencyMs: now() - started, status, detail });
-      return body;
-    } catch (err) {
-      o.log?.({
-        call,
-        outcome: "error",
-        latencyMs: now() - started,
-        status,
-        error: err instanceof Error ? err.message : String(err),
-        detail,
-      });
-      throw err;
-    }
-  }
-
   async function load(): Promise<CacheEntry> {
-    const [marketsBody, statsBody] = await Promise.all([
-      request(`${base}/exchange/markets`, "phoenix.exchange-markets.get", {}),
-      request(`${base}/v1/markets/stats/latest`, "phoenix.markets-stats.get", {}).catch(() => null),
+    const [markets, stats] = await Promise.all([
+      getJson("/exchange/markets", "phoenix.exchange-markets.get", exchangeMarketsSchema),
+      // Volume is advisory (Related Symbols ranking): a failed stats call is logged and volume reads 0.
+      getJson("/v1/markets/stats/latest", "phoenix.markets-stats.get", marketStatsSchema).catch(() => null),
     ]);
 
-    const markets = exchangeMarketsSchema.parse(marketsBody);
-    const stats = statsBody === null ? null : marketStatsSchema.safeParse(statsBody);
     const volumeBySymbol = new Map<string, bigint>();
-    if (stats?.success) {
-      for (const s of stats.data.markets) {
-        volumeBySymbol.set(s.symbol, decimalToMicroUsd(s.day_volume_usd ?? 0));
+    if (stats) {
+      for (const s of stats.markets) {
+        volumeBySymbol.set(s.symbol, decimalToMicro(s.day_volume_usd ?? 0));
       }
     }
 
@@ -92,14 +63,14 @@ export function createPhoenixMarketCatalog(o: PhoenixCatalogOptions): MarketCata
       .map<MarketInfo>((m) => ({
         symbol: m.symbol,
         baseLotsDecimals: m.baseLotsDecimals,
-        takerFeePpm: Number(decimalToMicroUsd(m.takerFee)),
+        takerFeePpm: Number(decimalToMicro(m.takerFee)),
         maxLeverage: Math.max(...m.leverageTiers.map((t) => t.maxLeverage)),
         maintenanceBps: m.riskFactors.maintenanceBps,
         volume24hMicroUsd: volumeBySymbol.get(m.symbol) ?? 0n,
       }))
       .sort((a, b) => a.symbol.localeCompare(b.symbol));
 
-    return { at: now(), markets: active, bySymbol: new Map(active.map((m) => [m.symbol, m])) };
+    return { at: now(), markets: active, bySymbol: new Map(active.map((m) => [m.symbol.toUpperCase(), m])) };
   }
 
   async function current(): Promise<CacheEntry> {

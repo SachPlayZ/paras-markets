@@ -260,7 +260,7 @@ export function createParas(ports: Ports) {
   /**
    * Read every watched Market once per loop: one Jupiter Event request per Event
    * when the live source supports it, otherwise one Market read per Strategy.
-   * Odds snapshots are written for every watched Market.
+   * Odds snapshots are written for every Market watched with live odds.
    */
   async function readWatchedSnapshots(watched: Strategy[]): Promise<{
     snapshots: Map<string, MarketSnapshot>;
@@ -271,7 +271,9 @@ export function createParas(ports: Ports) {
     const errors: TickResult["errors"] = [];
     const record = (s: Strategy, snapshot: MarketSnapshot) => {
       snapshots.set(s.id, snapshot);
-      if (snapshot.probPpm !== null && !oddsRows.has(s.marketId)) oddsRows.set(s.marketId, snapshot.probPpm);
+      // odds_snapshots is real Market history (it feeds charts): never write Replay odds into it.
+      if (s.oddsSource === "live" && snapshot.probPpm !== null && !oddsRows.has(s.marketId))
+        oddsRows.set(s.marketId, snapshot.probPpm);
     };
 
     const getEvent = ports.liveOdds.getEvent;
@@ -289,12 +291,8 @@ export function createParas(ports: Ports) {
           const byMarket = new Map(event.markets.map((m) => [m.marketId, m]));
           for (const s of group) {
             const m = byMarket.get(s.marketId);
-            record(
-              s,
-              m
-                ? { probPpm: m.probPpm, result: m.result, closeTime: m.closeTime }
-                : { probPpm: null, result: null, closeTime: null },
-            );
+            if (m) record(s, { probPpm: m.probPpm, result: m.result, closeTime: m.closeTime });
+            else errors.push({ strategyId: s.id, error: `Market ${s.marketId} not found in Event ${eventId}` });
           }
         } catch (err) {
           for (const s of group) errors.push({ strategyId: s.id, error: errorMessage(err) });

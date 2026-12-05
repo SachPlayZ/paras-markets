@@ -42,8 +42,6 @@ export {
   probabilityPpmFromPricing,
   toEventSnapshot,
   toMarketSnapshot,
-  type FetchLike,
-  type HttpResponseLike,
   type JupiterEvent,
   type JupiterMarket,
   type JupiterOddsOptions,
@@ -51,4 +49,5 @@ export {
 } from "./lib/adapters/jupiter-odds";
 export { createPhoenixPriceSource, type PhoenixPriceOptions } from "./lib/adapters/phoenix-price";
 export { createPhoenixMarketCatalog, type PhoenixCatalogOptions } from "./lib/adapters/phoenix-catalog";
-export { decimalToMicroUsd } from "./lib/adapters/decimal";
+export { decimalToMicro } from "./lib/adapters/decimal";
+export type { FetchLike, HttpOptions, HttpResponseLike } from "./lib/adapters/http";

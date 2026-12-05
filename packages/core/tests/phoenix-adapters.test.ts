@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createPhoenixMarketCatalog,
   createPhoenixPriceSource,
-  decimalToMicroUsd,
+  decimalToMicro,
   type ExternalCallLog,
   type FetchLike,
 } from "../index";
@@ -50,10 +50,22 @@ describe("Phoenix mark price", () => {
     ]);
   });
 
+  it("logs an error, not ok, when a 200 response fails validation", async () => {
+    const logs: ExternalCallLog[] = [];
+    const price = createPhoenixPriceSource({
+      baseUrl: PHOENIX,
+      fetchImpl: async () => jsonResponse({ unexpected: true }),
+      log: (e) => logs.push(e),
+    });
+
+    await expect(price.getMarkPrice("SOL")).rejects.toThrow();
+    expect(logs).toEqual([expect.objectContaining({ call: "phoenix.mark-price.get", outcome: "error", status: 200 })]);
+  });
+
   it("converts exchange decimals without floats", () => {
-    expect(decimalToMicroUsd(0.00035)).toBe(350n);
-    expect(decimalToMicroUsd("0.11979")).toBe(119_790n);
-    expect(decimalToMicroUsd("18033819.94")).toBe(18_033_819_940_000n);
+    expect(decimalToMicro(0.00035)).toBe(350n);
+    expect(decimalToMicro("0.11979")).toBe(119_790n);
+    expect(decimalToMicro("18033819.94")).toBe(18_033_819_940_000n);
   });
 });
 
@@ -73,6 +85,7 @@ describe("Phoenix MarketCatalog", () => {
     expect(sol!.volume24hMicroUsd).toBe(18_033_819_940_000n);
 
     expect(await catalog.getMarket("sol")).toMatchObject({ symbol: "SOL" });
+    expect(await catalog.getMarket("kBONK")).toMatchObject({ symbol: "kBONK" });
     expect(await catalog.getMarket("NOPE")).toBeNull();
 
     const markets = await catalog.listMarkets();

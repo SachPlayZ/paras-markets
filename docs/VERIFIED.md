@@ -11,6 +11,7 @@ Legend: ✅ confirmed (code/docs/live) · ❓ unclear (needs mainnet smoke test)
 | Runs under Node 22 | ✅ | `dist/` has no `Bun.*` / `bun:` usage; `import('@ellipsis-labs/rise')` loads on Node 22.22.2. Install with `--ignore-scripts` if building from source. |
 | Live mark price route | ✅ | `GET /v1/market/{symbol}/mark-price` (public) → `{ markPrice: { price, slot } }`, where `price` is a decimal USD number (56.94), not micro-USD — convert at the edge. Also `GET /v1/market/{symbol}/stats/latest`, `GET /v1/markets/stats/latest`. Stream: `client.streams` `markPrice` channel. |
 | 24h volume per market | ✅ | `/exchange/markets` has no volume field; `GET /v1/markets/stats/latest` returns `{ markets: [{ symbol, day_volume_usd, ... }] }` for all markets in one public request. |
+| Maintenance risk factor | ✅ | `riskFactors.maintenanceBps` (5000 on SOL/BTC) is relative to **initial margin**: maintenance margin = initial margin × 50%, initial margin = notional / leverage-tier max (docs.phoenix.trade margin-math). SOL 25x → maintenance 2% of notional. |
 | Lot decimals | ✅ | `baseLotsDecimals` may be negative for micro-priced markets (PUMP, kBONK, kSHIB = -2). |
 | `getTraderStateSnapshot` auth | ✅ | No auth. `GET /v1/trader/state/{authority}?traderPdaIndex=`. |
 | `DelegateTrader` semantics | ✅ | Signer `traderWallet`; sets single `newPositionAuthority` on one trader account (set, not append). |
@@ -31,4 +32,5 @@ Legend: ✅ confirmed (code/docs/live) · ❓ unclear (needs mainnet smoke test)
 | `POST /orders` body | ❓ | TODO |
 | Minimum order size | ❓ | TODO |
 | Single Event / Market reads | ✅ | `GET /events/{eventId}` and `GET /markets/{marketId}` are public, no key, and return the object directly (the list route wraps `{ data, pagination }`). Recorded in `fixtures/api/jupiter/`. |
+| Market `result` values | ✅ | Lowercase `"yes"` / `"no"`, `null` while unresolved (checked live 5 Dec 2026 on closed economics markets). |
 | YES price units | ✅ | `pricing.buyYesPriceUsd` / `sellYesPriceUsd` are integer micro-USD (968000 = $0.968); Probability in ppm is numerically the same, so mean = `(buy + sell) / 2`. |

@@ -70,6 +70,9 @@ describe("walking skeleton: replay-triggered paper long", () => {
     expect(h.alerts).toEqual([
       expect.objectContaining({ type: "PERP_OPENED", strategyId: armed.id, wallet: "Wallet1111", mode: "paper" }),
     ]);
+
+    // Replay odds are scripted, not Market history: they never reach odds_snapshots.
+    expect(await h.store.getOddsSnapshots(FED_25BPS_CUT)).toEqual([]);
   });
 });
 

@@ -61,6 +61,11 @@ export interface MarketInfo {
   baseLotsDecimals: number;
   takerFeePpm: number;
   maxLeverage: number;
+  /**
+   * Phoenix `riskFactors.maintenanceBps`: a fraction of INITIAL margin, not of
+   * notional. Maintenance margin = notional / tier maxLeverage × maintenanceBps / 10_000
+   * (e.g. SOL: 25x, 5000 bps → 2% of notional). See docs/VERIFIED.md.
+   */
   maintenanceBps: number;
   volume24hMicroUsd: bigint;
 }

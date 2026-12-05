@@ -1,7 +1,7 @@
 import { z } from "zod";
+import { httpClient, type HttpOptions } from "./http";
 import type {
   EventSnapshot,
-  ExternalCallLogger,
   MarketResult,
   MarketSnapshot,
   OddsSource,
@@ -91,22 +91,10 @@ export function toEventSnapshot(event: JupiterEvent): EventSnapshot {
   };
 }
 
-export interface HttpResponseLike {
-  ok: boolean;
-  status: number;
-  json(): Promise<unknown>;
-}
-
-export type FetchLike = (url: string, init?: { headers?: Record<string, string> }) => Promise<HttpResponseLike>;
-
-export interface JupiterOddsOptions {
-  baseUrl: string;
+export interface JupiterOddsOptions extends HttpOptions {
   apiKey?: string;
   /** Cache lifetime for Event and Market reads. */
   ttlMs?: number;
-  fetchImpl?: FetchLike;
-  now?: () => number;
-  log?: ExternalCallLogger;
 }
 
 interface CacheEntry<T> {
@@ -118,40 +106,13 @@ export type JupiterOddsSource = OddsSource & { getEvent(eventId: string): Promis
 
 /** Live Jupiter Prediction OddsSource: zod-validated, 10s cached, one request per Event. */
 export function createJupiterOddsSource(o: JupiterOddsOptions): JupiterOddsSource {
-  const base = o.baseUrl.replace(/\/+$/, "");
   const ttlMs = o.ttlMs ?? 10_000;
-  const fetchImpl = o.fetchImpl ?? (fetch as FetchLike);
-  const now = o.now ?? (() => Date.now());
-  const headers: Record<string, string> = { accept: "application/json" };
-  if (o.apiKey) headers["x-api-key"] = o.apiKey;
+  const { getJson, now } = httpClient(o, o.apiKey ? { "x-api-key": o.apiKey } : {});
 
   const eventCache = new Map<string, CacheEntry<EventSnapshot>>();
   const marketCache = new Map<string, CacheEntry<MarketSnapshot>>();
   const eventInflight = new Map<string, Promise<EventSnapshot>>();
   const marketInflight = new Map<string, Promise<MarketSnapshot>>();
-
-  async function request(url: string, call: string, detail: Record<string, unknown>): Promise<unknown> {
-    const started = now();
-    let status: number | undefined;
-    try {
-      const res = await fetchImpl(url, { headers });
-      status = res.status;
-      if (!res.ok) throw new Error(`${call} HTTP ${res.status}`);
-      const body = await res.json();
-      o.log?.({ call, outcome: "ok", latencyMs: now() - started, status, detail });
-      return body;
-    } catch (err) {
-      o.log?.({
-        call,
-        outcome: "error",
-        latencyMs: now() - started,
-        status,
-        error: err instanceof Error ? err.message : String(err),
-        detail,
-      });
-      throw err;
-    }
-  }
 
   const fresh = <T>(entry: CacheEntry<T> | undefined): entry is CacheEntry<T> => !!entry && now() - entry.at < ttlMs;
 
@@ -163,8 +124,9 @@ export function createJupiterOddsSource(o: JupiterOddsOptions): JupiterOddsSourc
 
     const task = (async () => {
       try {
-        const body = await request(`${base}/events/${encodeURIComponent(eventId)}`, "jupiter.events.get", { eventId });
-        const parsed = jupiterEventSchema.parse(body);
+        const parsed = await getJson(`/events/${encodeURIComponent(eventId)}`, "jupiter.events.get", jupiterEventSchema, {
+          eventId,
+        });
         const snapshot = toEventSnapshot(parsed);
         const at = now();
         eventCache.set(eventId, { at, value: snapshot });
@@ -186,8 +148,10 @@ export function createJupiterOddsSource(o: JupiterOddsOptions): JupiterOddsSourc
 
     const task = (async () => {
       try {
-        const body = await request(`${base}/markets/${encodeURIComponent(marketId)}`, "jupiter.markets.get", { marketId });
-        const snapshot = toMarketSnapshot(jupiterMarketSchema.parse(body));
+        const market = await getJson(`/markets/${encodeURIComponent(marketId)}`, "jupiter.markets.get", jupiterMarketSchema, {
+          marketId,
+        });
+        const snapshot = toMarketSnapshot(market);
         marketCache.set(marketId, { at: now(), value: snapshot });
         return snapshot;
       } finally {

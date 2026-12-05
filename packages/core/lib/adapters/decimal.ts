@@ -1,11 +1,11 @@
-/** Convert an exchange decimal (number or string) to integer micro-USD, the DB unit. */
-export function decimalToMicroUsd(value: number | string): bigint {
+/** Convert an exchange decimal (number or string) to integer millionths: micro-USD for prices, ppm for fees. */
+export function decimalToMicro(value: number | string): bigint {
   const text = typeof value === "number" ? value.toFixed(6) : value.trim();
   const m = /^(-)?(\d+)(?:\.(\d+))?$/.exec(text);
   if (!m) {
     const n = Number(text);
     if (!Number.isFinite(n)) throw new Error(`Invalid decimal ${text}`);
-    return decimalToMicroUsd(n);
+    return decimalToMicro(n);
   }
   const negative = m[1] === "-";
   const whole = BigInt(m[2]!);
