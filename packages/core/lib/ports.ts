@@ -201,6 +201,62 @@ export interface RiskCaps {
   maxOpenStrategiesPerWallet: number | null;
 }
 
+/** An unsigned base64 v0 transaction for the user's wallet to sign (the user is fee payer). */
+export interface UnsignedTx {
+  transaction: string;
+  recentBlockhash: string;
+  lastValidBlockHeight: bigint;
+}
+
+/** `missing`: no Phoenix trader; `registered`: exists but gated; `activated`: may deposit and trade. */
+export type TraderStatus = "missing" | "registered" | "activated";
+
+export interface TraderOnChain {
+  status: TraderStatus;
+  /** Isolated sub-account indexes (> 0) already registered on chain for pda index 0. */
+  subaccountIndexes: readonly number[];
+}
+
+/** Outcome of Phoenix's referral activation submit. */
+export interface RegisterSubmit {
+  status: "activated" | "submitted" | "already_activated";
+  signature: string | null;
+}
+
+/**
+ * Phoenix onboarding transactions for the Live Mode web flow. Builders return
+ * unsigned transactions: the user's wallet signs in the browser. The Rise-backed
+ * adapter is in adapters/rise-onboarding.ts.
+ */
+export interface PhoenixOnboarding {
+  traderOnChain(wallet: string): Promise<TraderOnChain>;
+  /** Register (when `includeRegister`) and referral-activate the cross account. */
+  buildRegisterTx(p: { wallet: string; referralCode: string; includeRegister: boolean }): Promise<UnsignedTx>;
+  /** Submit the user-signed register/activate tx; Phoenix co-signs and sends it. */
+  sendRegisterTx(p: {
+    wallet: string;
+    referralCode: string;
+    recentBlockhash: string;
+    signedTransaction: string;
+  }): Promise<RegisterSubmit>;
+  /**
+   * In order, each user-signed: [register sub-account when `registerSubaccount`],
+   * deposit USDC to cross, TransferCollateral cross → sub-account, delegate to `keeper`.
+   * May split across two transactions when one does not fit.
+   */
+  buildArmTxs(p: {
+    wallet: string;
+    subaccountIndex: number;
+    registerSubaccount: boolean;
+    marginMicroUsd: bigint;
+    keeper: string;
+  }): Promise<UnsignedTx[]>;
+  /** Re-delegate the sub-account's position authority to `wallet` itself. */
+  buildRevokeTx(p: { wallet: string; subaccountIndex: number }): Promise<UnsignedTx>;
+  /** The sub-account's position authority on chain; null if it does not exist. */
+  positionAuthority(wallet: string, subaccountIndex: number): Promise<string | null>;
+}
+
 export interface Ports {
   mode: Mode;
   /** False stops every execution in the keeper tick. */

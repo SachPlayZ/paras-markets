@@ -5,6 +5,7 @@ import {
   executions,
   oddsSnapshots,
   paperPositions,
+  phoenixAccounts,
   predictionOrders,
   strategies,
   telegramLinks,
@@ -12,6 +13,7 @@ import {
   type Db,
   type Mode,
   type NewStrategy,
+  type PhoenixAccount,
   type Strategy,
   type StrategyStatus,
 } from "@paras/db";
@@ -19,6 +21,7 @@ import type { PerpFill } from "./ports";
 
 export type Store = ReturnType<typeof createDrizzleStore>;
 export type NewPaperPosition = typeof paperPositions.$inferInsert;
+export type NewPhoenixAccount = typeof phoenixAccounts.$inferInsert;
 
 export function createDrizzleStore(db: Db) {
   return {
@@ -401,6 +404,37 @@ export function createDrizzleStore(db: Db) {
         .from(telegramLinks)
         .where(and(eq(telegramLinks.wallet, wallet), isNotNull(telegramLinks.chatId)));
       return [...new Set(rows.map((r) => r.chatId!))];
+    },
+
+    getPhoenixAccount: async (strategyId: string) =>
+      (await db.select().from(phoenixAccounts).where(eq(phoenixAccounts.strategyId, strategyId)))[0] ?? null,
+
+    /** Sub-account indexes a wallet's Strategies already hold (pda index 0). */
+    async listSubaccountIndexes(wallet: string): Promise<number[]> {
+      const rows = await db
+        .select({ i: phoenixAccounts.subaccountIndex })
+        .from(phoenixAccounts)
+        .where(and(eq(phoenixAccounts.wallet, wallet), eq(phoenixAccounts.traderPdaIndex, 0)));
+      return rows.map((r) => r.i);
+    },
+
+    /**
+     * Reserve a sub-account for a Strategy. Null when the Strategy already has a
+     * row or the index was just taken by a concurrent arm: the caller re-reads
+     * and re-allocates.
+     */
+    async insertPhoenixAccount(a: NewPhoenixAccount, at: Date): Promise<PhoenixAccount | null> {
+      const [row] = await db
+        .insert(phoenixAccounts)
+        .values({ ...a, createdAt: at })
+        .onConflictDoNothing()
+        .returning();
+      return row ?? null;
+    },
+
+    /** Record who holds position authority and since when (null `at` clears the Keeper delegation time). */
+    async setDelegation(strategyId: string, delegatedTo: string | null, delegatedAt: Date | null) {
+      await db.update(phoenixAccounts).set({ delegatedTo, delegatedAt }).where(eq(phoenixAccounts.strategyId, strategyId));
     },
 
     /** Issue a nonce, dropping expired ones so unanswered challenges don't pile up. */

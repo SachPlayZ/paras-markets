@@ -12,7 +12,14 @@ export type DomainErrorCode =
   | "STRATEGY_NOT_FOUND"
   | "STRATEGY_NOT_ARMED"
   | "STRATEGY_NOT_OPEN"
-  | "TELEGRAM_NOT_CONFIGURED";
+  | "TELEGRAM_NOT_CONFIGURED"
+  | "LIVE_NOT_CONFIGURED"
+  | "REFERRAL_NOT_CONFIGURED"
+  | "NOT_LIVE_MODE"
+  | "TRADER_NOT_ACTIVATED"
+  | "SUBACCOUNTS_EXHAUSTED"
+  | "PHOENIX_ACCOUNT_NOT_FOUND"
+  | "ALREADY_ARMED_ON_CHAIN";
 
 /**
  * A rejected command with a stable code and machine-readable details (e.g. the
@@ -28,5 +35,13 @@ export class DomainError extends Error {
     this.name = "DomainError";
     this.code = code;
     this.details = details;
+  }
+}
+
+/** A failed read or write on an external service (Jupiter, Phoenix, Solana RPC): the web API answers 502. */
+export class UpstreamError extends Error {
+  constructor(cause: unknown) {
+    super("Upstream call failed", { cause });
+    this.name = "UpstreamError";
   }
 }

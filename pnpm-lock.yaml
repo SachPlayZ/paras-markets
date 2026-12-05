@@ -79,9 +79,15 @@ importers:
 
   packages/core:
     dependencies:
+      '@ellipsis-labs/rise':
+        specifier: 0.13.0
+        version: 0.13.0(@types/react@19.3.3)(react@19.3.1)(typescript@5.9.3)
       '@paras/db':
         specifier: workspace:*
         version: link:../db
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(typescript@5.9.3)
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(pg@8.23.1)

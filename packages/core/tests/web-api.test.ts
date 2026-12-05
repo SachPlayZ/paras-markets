@@ -1,31 +1,9 @@
-import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createApi, createAuth, createJupiterEventCatalog, type EventCatalog, type FetchLike } from "../index";
-import { createHarness, FED_25BPS_CUT, FED_EVENT, fixtureJson, jsonResponse, scriptedOdds } from "./harness";
+import { createHarness, FED_25BPS_CUT, FED_EVENT, fixtureJson, jsonResponse, scriptedOdds, signMessage, wallet } from "./harness";
 
 const SECRET = "test-session-secret-0123456789abcdef";
 const CLOSE = new Date("2026-12-09T00:00:00Z");
-
-// --- a Solana wallet, with its own base58 so the test does not trust the code under test
-const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-function base58(bytes: Uint8Array): string {
-  let n = BigInt(`0x${Buffer.from(bytes).toString("hex") || "0"}`);
-  let out = "";
-  for (; n > 0n; n /= 58n) out = B58[Number(n % 58n)] + out;
-  for (const b of bytes) {
-    if (b !== 0) break;
-    out = `1${out}`;
-  }
-  return out;
-}
-
-function wallet() {
-  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-  const raw = publicKey.export({ format: "der", type: "spki" }).subarray(12);
-  return { address: base58(raw), key: privateKey };
-}
-
-const signMessage = (key: KeyObject, message: string) => base58(sign(null, Buffer.from(message), key));
 
 const noEvents: EventCatalog = {
   listCategories: async () => [],

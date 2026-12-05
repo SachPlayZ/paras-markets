@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -16,8 +17,12 @@ import {
   type MarketInfo,
   type MarketSnapshot,
   type OddsSource,
+  UpstreamError,
   type PerpExecutor,
   type PerpPriceSource,
+  type PhoenixOnboarding,
+  type TraderStatus,
+  type UnsignedTx,
   type PredictionExecutor,
 } from "../index";
 
@@ -138,4 +143,60 @@ export function marketCatalog(markets: MarketInfo[]): MarketCatalog {
     getMarket: async (symbol) => markets.find((m) => m.symbol.toUpperCase() === symbol.toUpperCase()) ?? null,
     listMarkets: async () => markets,
   };
+}
+
+// --- a Solana wallet, with its own base58 so the test does not trust the code under test
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function base58(bytes: Uint8Array): string {
+  let n = BigInt(`0x${Buffer.from(bytes).toString("hex") || "0"}`);
+  let out = "";
+  for (; n > 0n; n /= 58n) out = B58[Number(n % 58n)] + out;
+  for (const b of bytes) {
+    if (b !== 0) break;
+    out = `1${out}`;
+  }
+  return out;
+}
+
+export function wallet() {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const raw = publicKey.export({ format: "der", type: "spki" }).subarray(12);
+  return { address: base58(raw), key: privateKey };
+}
+
+export const signMessage = (key: KeyObject, message: string) => base58(sign(null, Buffer.from(message), key));
+
+/**
+ * In-memory Phoenix: a trader at `status` with some sub-accounts on chain. Built
+ * transactions are JSON so tests read exactly what the builder was asked for.
+ */
+export function fakePhoenix(init: { status?: TraderStatus; subaccounts?: number[] } = {}) {
+  const state = {
+    status: init.status ?? ("activated" as TraderStatus),
+    subaccounts: init.subaccounts ?? [],
+    authorities: new Map<string, string>(),
+    built: [] as Record<string, unknown>[],
+    sendError: false,
+  };
+  const key = (wallet: string, i: number) => `${wallet}:${i}`;
+  const tx = (data: Record<string, unknown>): UnsignedTx => {
+    state.built.push(data);
+    return {
+      transaction: Buffer.from(JSON.stringify(data, (_k, v) => (typeof v === "bigint" ? v.toString() : v))).toString("base64"),
+      recentBlockhash: "Blockhash1111",
+      lastValidBlockHeight: 1234n,
+    };
+  };
+  const chain: PhoenixOnboarding = {
+    traderOnChain: async () => ({ status: state.status, subaccountIndexes: state.subaccounts }),
+    buildRegisterTx: async (p) => tx({ kind: "register", ...p }),
+    sendRegisterTx: async (p) => {
+      if (state.sendError) throw new UpstreamError(new Error("phoenix down"));
+      return { status: "activated", signature: `sig-${p.wallet}` };
+    },
+    buildArmTxs: async (p) => [tx({ kind: "arm", ...p })],
+    buildRevokeTx: async (p) => tx({ kind: "revoke", ...p }),
+    positionAuthority: async (wallet, i) => state.authorities.get(key(wallet, i)) ?? null,
+  };
+  return { chain, state, setAuthority: (wallet: string, i: number, to: string) => state.authorities.set(key(wallet, i), to) };
 }
