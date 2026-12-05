@@ -10,10 +10,13 @@
     "test": "vitest run",
     "typecheck": "pnpm -r --parallel typecheck",
     "db:generate": "pnpm --filter @paras/db generate",
-    "keeper": "pnpm --filter @paras/keeper start"
+    "keeper": "pnpm --filter @paras/keeper start",
+    "lint:boundaries": "depcruise packages apps --exclude \"node_modules|\\.next\"",
+    "check": "pnpm typecheck && pnpm lint:boundaries && pnpm test"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
+    "dependency-cruiser": "18.9.0",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },

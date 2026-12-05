@@ -2,7 +2,7 @@
   "name": "@paras/db",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": { ".": "./index.ts" },
   "scripts": {
     "generate": "drizzle-kit generate",
     "typecheck": "tsc -p ."

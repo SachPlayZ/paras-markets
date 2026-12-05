@@ -2,6 +2,8 @@
 
 Read `BRIEF.md` before writing code.
 
+Packages are deep modules: see [packages/README.md](./packages/README.md) before adding or importing one. Run `pnpm check` (typecheck + boundaries + tests) before opening a PR.
+
 ## Agent skills
 
 ### Issue tracker
