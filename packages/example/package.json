@@ -1,0 +1,7 @@
+{
+  "name": "@paras/example",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" },
+  "scripts": { "typecheck": "tsc -p ." }
+}
