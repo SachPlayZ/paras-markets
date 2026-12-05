@@ -62,6 +62,8 @@ export async function createTestDb(): Promise<Db> {
 }
 
 export interface HarnessOptions {
+  /** Share a database with another harness (e.g. a paper and a live app over one DB). */
+  db?: Db;
   markPriceMicroUsd?: bigint;
   env?: Record<string, string>;
   liveOdds?: OddsSource;
@@ -77,7 +79,7 @@ const defaultCatalog: MarketCatalog = {
 };
 
 export async function createHarness(opts: HarnessOptions = {}) {
-  const db = await createTestDb();
+  const db = opts.db ?? (await createTestDb());
   const store = createDrizzleStore(db);
   const clock = new FakeClock(new Date("2026-12-08T12:00:00Z"));
   const config = loadConfig({ PARAS_MODE: "paper", ...opts.env });

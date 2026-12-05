@@ -22,6 +22,8 @@ export const jupiterMarketSchema = z.object({
   result: z.string().nullable().optional(),
   /** Unix seconds. */
   closeTime: z.number().nullable().optional(),
+  status: z.string().nullable().optional(),
+  rulesPrimary: z.string().nullable().optional(),
   pricing: pricingSchema.nullable().optional(),
 });
 
@@ -30,9 +32,17 @@ export const jupiterEventSchema = z.object({
   category: z.string().nullable().optional(),
   subcategory: z.string().nullable().optional(),
   tags: z.array(z.string()).nullable().optional(),
+  isActive: z.boolean().nullable().optional(),
+  /** Micro-USD, as a decimal string. */
+  volume24hr: z.union([z.string().regex(/^\d+$/), z.number().int().min(0)]).nullable().optional(),
+  closeCondition: z.string().nullable().optional(),
+  rulesPdf: z.string().nullable().optional(),
   metadata: z
     .object({
       title: z.string().nullable().optional(),
+      imageUrl: z.string().nullable().optional(),
+      /** ISO 8601. */
+      closeTime: z.string().nullable().optional(),
     })
     .nullable()
     .optional(),

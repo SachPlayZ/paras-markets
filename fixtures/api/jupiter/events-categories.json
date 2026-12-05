@@ -1,0 +1,501 @@
+{
+  "data": [
+    {
+      "category": "sports",
+      "eventCount": 6614,
+      "subcategories": [
+        {
+          "subcategory": "basketball",
+          "label": "Basketball",
+          "eventCount": 1515,
+          "filterSubcategories": [
+            "nba",
+            "wnba",
+            "cbb",
+            "euroleague",
+            "bkarg",
+            "bknbl",
+            "bkaba",
+            "bkaut",
+            "bkbul",
+            "bkcl",
+            "bkcro",
+            "bkcze",
+            "bkden",
+            "bkes2",
+            "bkest",
+            "bkeurocup",
+            "bkfin",
+            "bkfr2",
+            "bkgr1",
+            "bkgr2",
+            "bkhun",
+            "bkisrsl",
+            "bkit2",
+            "bkligarg",
+            "bkmkd",
+            "bknor",
+            "bksvn",
+            "bkukr",
+            "bkvtb",
+            "bknbb",
+            "bkcba",
+            "cwbb",
+            "bkfr1",
+            "bkbbl",
+            "bkseriea",
+            "bkjpn",
+            "bkkbl",
+            "bklkl",
+            "bkplk",
+            "bkligend",
+            "bkbsl"
+          ],
+          "children": [
+            {
+              "subcategory": "nba",
+              "label": "NBA",
+              "eventCount": 133,
+              "filterSubcategories": [
+                "nba"
+              ]
+            },
+            {
+              "subcategory": "wnba",
+              "label": "WNBA",
+              "eventCount": 3,
+              "filterSubcategories": [
+                "wnba"
+              ]
+            },
+            {
+              "subcategory": "cbb",
+              "label": "NCAA Basketball",
+              "eventCount": 640,
+              "filterSubcategories": [
+                "cbb"
+              ]
+            },
+            {
+              "subcategory": "euroleague",
+              "label": "EuroLeague",
+              "eventCount": 11,
+              "filterSubcategories": [
+                "euroleague"
+              ]
+            },
+            {
+              "subcategory": "bkaba",
+              "label": "ABA League",
+              "eventCount": 8,
+              "filterSubcategories": [
+                "bkaba"
+              ]
+            },
+            {
+              "subcategory": "bkarg",
+              "label": "Argentina LNB",
+              "eventCount": 7,
+              "filterSubcategories": [
+                "bkarg"
+              ]
+            },
+            {
+              "subcategory": "bknbl",
+              "label": "Australia NBL",
+              "eventCount": 8,
+              "filterSubcategories": [
+                "bknbl"
+              ]
+            },
+            {
+              "subcategory": "bkaut",
+              "label": "Austria Superliga",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkaut"
+              ]
+            },
+            {
+              "subcategory": "bkcl",
+              "label": "Basketball Champions League",
+              "eventCount": 9,
+              "filterSubcategories": [
+                "bkcl"
+              ]
+            },
+            {
+              "subcategory": "bknbb",
+              "label": "Brazil NBB",
+              "eventCount": 4,
+              "filterSubcategories": [
+                "bknbb"
+              ]
+            },
+            {
+              "subcategory": "bkbul",
+              "label": "Bulgaria NBL",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkbul"
+              ]
+            },
+            {
+              "subcategory": "bkcba",
+              "label": "China CBA",
+              "eventCount": 14,
+              "filterSubcategories": [
+                "bkcba"
+              ]
+            },
+            {
+              "subcategory": "bkcro",
+              "label": "Croatia Premijer liga",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkcro"
+              ]
+            },
+            {
+              "subcategory": "bkcze",
+              "label": "Czech NBL",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkcze"
+              ]
+            },
+            {
+              "subcategory": "bkden",
+              "label": "Denmark Basketligaen",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkden"
+              ]
+            },
+            {
+              "subcategory": "bkest",
+              "label": "Estonia KML",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkest"
+              ]
+            },
+            {
+              "subcategory": "bkeurocup",
+              "label": "EuroCup",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkeurocup"
+              ]
+            },
+            {
+              "subcategory": "bkfin",
+              "label": "Finland Korisliiga",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkfin"
+              ]
+            },
+            {
+              "subcategory": "bkfr1",
+              "label": "France Betclic \u00c9lite",
+              "eventCount": 9,
+              "filterSubcategories": [
+                "bkfr1"
+              ]
+            },
+            {
+              "subcategory": "bkfr2",
+              "label": "France Elite 2",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkfr2"
+              ]
+            },
+            {
+              "subcategory": "bkbbl",
+              "label": "Germany BBL",
+              "eventCount": 9,
+              "filterSubcategories": [
+                "bkbbl"
+              ]
+            },
+            {
+              "subcategory": "bkgr2",
+              "label": "Greece Elite League",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkgr2"
+              ]
+            },
+            {
+              "subcategory": "bkgr1",
+              "label": "Greek Basket League",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkgr1"
+              ]
+            },
+            {
+              "subcategory": "bkhun",
+              "label": "Hungary NB I/A",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkhun"
+              ]
+            },
+            {
+              "subcategory": "bkisrsl",
+              "label": "Israeli Basketball Premier League",
+              "eventCount": 5,
+              "filterSubcategories": [
+                "bkisrsl"
+              ]
+            },
+            {
+              "subcategory": "bkseriea",
+              "label": "Italy Lega Basket Serie A",
+              "eventCount": 9,
+              "filterSubcategories": [
+                "bkseriea"
+              ]
+            },
+            {
+              "subcategory": "bkit2",
+              "label": "Italy Serie A2",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkit2"
+              ]
+            },
+            {
+              "subcategory": "bkjpn",
+              "label": "Japan B.League",
+              "eventCount": 17,
+              "filterSubcategories": [
+                "bkjpn"
+              ]
+            },
+            {
+              "subcategory": "bkkbl",
+              "label": "Korea KBL",
+              "eventCount": 8,
+              "filterSubcategories": [
+                "bkkbl"
+              ]
+            },
+            {
+              "subcategory": "bkligarg",
+              "label": "Liga Argentina",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkligarg"
+              ]
+            },
+            {
+              "subcategory": "bklkl",
+              "label": "Lithuania LKL",
+              "eventCount": 6,
+              "filterSubcategories": [
+                "bklkl"
+              ]
+            },
+            {
+              "subcategory": "bkmkd",
+              "label": "Macedonia Prva Liga",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkmkd"
+              ]
+            },
+            {
+              "subcategory": "bknor",
+              "label": "Norway BLNO",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bknor"
+              ]
+            },
+            {
+              "subcategory": "bkplk",
+              "label": "Poland PLK",
+              "eventCount": 5,
+              "filterSubcategories": [
+                "bkplk"
+              ]
+            },
+            {
+              "subcategory": "bksvn",
+              "label": "Slovenia Liga Nova KBM",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bksvn"
+              ]
+            },
+            {
+              "subcategory": "bkligend",
+              "label": "Spain Liga ACB",
+              "eventCount": 10,
+              "filterSubcategories": [
+                "bkligend"
+              ]
+            },
+            {
+              "subcategory": "bkes2",
+              "label": "Spain Primera FEB",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkes2"
+              ]
+            },
+            {
+              "subcategory": "bkbsl",
+              "label": "Turkey BSL",
+              "eventCount": 9,
+              "filterSubcategories": [
+                "bkbsl"
+              ]
+            },
+            {
+              "subcategory": "bkukr",
+              "label": "Ukraine Superleague",
+              "eventCount": 1,
+              "filterSubcategories": [
+                "bkukr"
+              ]
+            },
+            {
+              "subcategory": "bkvtb",
+              "label": "VTB United League",
+              "eventCount": 7,
+              "filterSubcategories": [
+                "bkvtb"
+              ]
+            },
+            {
+              "subcategory": "cwbb",
+              "label": "Women's College Basketball",
+              "eventCount": 565,
+              "filterSubcategories": [
+                "cwbb"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "crypto",
+      "eventCount": 760,
+      "subcategories": [
+        {
+          "subcategory": "bnb",
+          "label": "BNB",
+          "eventCount": 55,
+          "filterSubcategories": [
+            "bnb"
+          ]
+        }
+      ]
+    },
+    {
+      "category": "esports",
+      "eventCount": 208,
+      "subcategories": [
+        {
+          "subcategory": "codmw",
+          "label": "Call of Duty",
+          "eventCount": 7,
+          "filterSubcategories": [
+            "codmw"
+          ]
+        }
+      ]
+    },
+    {
+      "category": "climate & science",
+      "eventCount": 146,
+      "subcategories": [
+        {
+          "subcategory": "pandemics",
+          "label": "Pandemics",
+          "eventCount": 1,
+          "filterSubcategories": [
+            "pandemics"
+          ]
+        }
+      ]
+    },
+    {
+      "category": "culture",
+      "eventCount": 457,
+      "subcategories": [
+        {
+          "subcategory": "pop-culture",
+          "label": "Pop Culture",
+          "eventCount": 19,
+          "filterSubcategories": [
+            "pop-culture"
+          ]
+        }
+      ]
+    },
+    {
+      "category": "economics",
+      "eventCount": 279,
+      "subcategories": [
+        {
+          "subcategory": "economy",
+          "label": "Economy",
+          "eventCount": 41,
+          "filterSubcategories": [
+            "economy"
+          ]
+        }
+      ]
+    },
+    {
+      "category": "finance",
+      "eventCount": 212,
+      "subcategories": []
+    },
+    {
+      "category": "mentions",
+      "eventCount": 1,
+      "subcategories": []
+    },
+    {
+      "category": "politics",
+      "eventCount": 1348,
+      "subcategories": [
+        {
+          "subcategory": "election",
+          "label": "Election",
+          "eventCount": 568,
+          "filterSubcategories": [
+            "election"
+          ]
+        }
+      ]
+    },
+    {
+      "category": "tech",
+      "eventCount": 416,
+      "subcategories": [
+        {
+          "subcategory": "tech",
+          "label": "Tech",
+          "eventCount": 38,
+          "filterSubcategories": [
+            "tech"
+          ]
+        }
+      ]
+    },
+    {
+      "category": "weather",
+      "eventCount": 128,
+      "subcategories": []
+    }
+  ]
+}

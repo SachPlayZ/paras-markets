@@ -40,6 +40,39 @@ export interface EventSnapshot {
   markets: readonly EventMarketSnapshot[];
 }
 
+/** A Market as browsed in the web app. */
+export interface ListedMarket {
+  marketId: string;
+  title: string;
+  status: string | null;
+  probPpm: ProbabilityPpm | null;
+  result: MarketResult | null;
+  closeTime: Date | null;
+  rules: string | null;
+}
+
+/** An Event as browsed in the web app (list and detail). */
+export interface ListedEvent {
+  eventId: string;
+  title: string | null;
+  category: string | null;
+  imageUrl: string | null;
+  closeTime: Date | null;
+  volume24hMicroUsd: bigint;
+  /** The Event's close condition text. */
+  rules: string | null;
+  rulesPdf: string | null;
+  markets: readonly ListedMarket[];
+}
+
+/** Event browsing for the web app (Jupiter, polymarket only). */
+export interface EventCatalog {
+  listCategories(): Promise<string[]>;
+  /** Active Events in a category, by 24h volume, highest first. */
+  listEvents(category: string): Promise<ListedEvent[]>;
+  getEvent(eventId: string): Promise<ListedEvent>;
+}
+
 export interface OddsSource {
   getMarketSnapshot(marketId: string): Promise<MarketSnapshot>;
   /** Optional batch read: live Jupiter fetches one Event per request. */

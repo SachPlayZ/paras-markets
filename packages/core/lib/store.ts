@@ -1,6 +1,7 @@
-import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
 import {
   activity,
+  authNonces,
   executions,
   oddsSnapshots,
   paperPositions,
@@ -324,5 +325,49 @@ export function createDrizzleStore(db: Db) {
 
     listActivity: (strategyId: string) =>
       db.select().from(activity).where(eq(activity.strategyId, strategyId)).orderBy(asc(activity.ts), asc(activity.id)),
+
+    /** A wallet's Strategies in one Mode, newest first. */
+    listStrategies: (wallet: string, mode: Mode) =>
+      db
+        .select()
+        .from(strategies)
+        .where(and(eq(strategies.wallet, wallet), eq(strategies.mode, mode)))
+        .orderBy(desc(strategies.createdAt)),
+
+    /** A wallet's activity in one Mode, newest first, optionally for one Strategy. */
+    listWalletActivity: (wallet: string, mode: Mode, strategyId?: string) =>
+      db
+        .select()
+        .from(activity)
+        .where(
+          and(
+            eq(activity.wallet, wallet),
+            eq(activity.mode, mode),
+            strategyId ? eq(activity.strategyId, strategyId) : undefined,
+          ),
+        )
+        .orderBy(desc(activity.ts), desc(activity.id))
+        .limit(500),
+
+    async insertAuthNonce(n: { nonce: string; wallet: string; message: string; expiresAt: Date }) {
+      await db.insert(authNonces).values(n);
+    },
+
+    getAuthNonce: async (nonce: string) =>
+      (await db.select().from(authNonces).where(eq(authNonces.nonce, nonce)))[0] ?? null,
+
+    /** One-use claim on an unexpired nonce; registers the wallet as a user. False if already used or expired. */
+    async consumeAuthNonce(nonce: string, at: Date): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(authNonces)
+          .set({ usedAt: at })
+          .where(and(eq(authNonces.nonce, nonce), isNull(authNonces.usedAt), gt(authNonces.expiresAt, at)))
+          .returning();
+        if (!row) return false;
+        await tx.insert(users).values({ wallet: row.wallet }).onConflictDoNothing();
+        return true;
+      });
+    },
   };
 }

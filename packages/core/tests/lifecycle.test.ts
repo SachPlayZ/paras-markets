@@ -32,7 +32,7 @@ describe("cancel", () => {
     const h = await createHarness({ markPriceMicroUsd: MARK, liveOdds: odds.source });
     const armed = await arm(h);
 
-    await expect(h.paras.cancelStrategy(armed.id, "OtherWallet")).rejects.toThrow(/another wallet/);
+    await expect(h.paras.cancelStrategy(armed.id, "OtherWallet")).rejects.toThrow(/not found/);
     expect((await h.store.getStrategy(armed.id))?.status).toBe("ARMED");
 
     const cancelled = await h.paras.cancelStrategy(armed.id, "Wallet1111");

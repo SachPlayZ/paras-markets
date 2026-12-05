@@ -18,4 +18,6 @@ export type OddsSourceKind = (typeof schema.ODDS_SOURCES)[number];
 export type PredictionOrder = typeof schema.predictionOrders.$inferSelect;
 export type CloseReason = (typeof schema.CLOSE_REASONS)[number];
 
-export const migrationsFolder = fileURLToPath(new URL("./migrations", import.meta.url));
+// Non-literal so bundlers (Next/webpack) don't try to bundle the folder as an asset.
+const MIGRATIONS_DIR = "./migrations";
+export const migrationsFolder = fileURLToPath(new URL(MIGRATIONS_DIR, import.meta.url));

@@ -6,9 +6,12 @@ export type {
   AlertType,
   Clock,
   EventMarketSnapshot,
+  EventCatalog,
   EventSnapshot,
   ExternalCallLog,
   ExternalCallLogger,
+  ListedEvent,
+  ListedMarket,
   MarketCatalog,
   MarketInfo,
   MarketResult,
@@ -38,6 +41,21 @@ export {
   type Paras,
   type TickResult,
 } from "./lib/app/paras";
+export { createAuth, AuthError, CHALLENGE_TTL_MS, SESSION_TTL_MS, type Auth, type AuthOptions } from "./lib/app/auth";
+export {
+  createApi,
+  createStrategySchema,
+  DEFAULT_EVENT_CATEGORY,
+  toJson,
+  type Api,
+  type ApiResponse,
+  type SessionToken,
+} from "./lib/app/api";
+export {
+  createJupiterEventCatalog,
+  toListedEvent,
+  type JupiterEventCatalogOptions,
+} from "./lib/adapters/jupiter-events";
 export {
   createJupiterOddsSource,
   jupiterEventSchema,

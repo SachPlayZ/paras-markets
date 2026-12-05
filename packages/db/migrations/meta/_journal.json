@@ -15,6 +15,13 @@
       "when": 1796445830240,
       "tag": "0001_purple_longshot",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796446784291,
+      "tag": "0002_cynical_morph",
+      "breakpoints": true
     }
   ]
 }
